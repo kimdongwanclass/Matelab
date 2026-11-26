@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16803C">
+<meta name="description" content="메이트학원 수학 수강생 전용 수학 실험실 - 그래프 계산기와 단원별 실험 도구">
+<meta property="og:title" content="수학 실험실 | 메이트랩">
+<meta property="og:description" content="식을 쓰면 그래프가 그려지고, 숫자를 움직이면 수학이 보입니다. 메이트학원 수학 수강생 전용.">
+<title>수학 실험실 | 메이트랩</title>
+<link rel="icon" href="img/favicon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/favicon/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/math.css">
+</head>
+<body>
+<header>
+  <div class="wrap hbar">
+    <a class="mark" href="index.html" aria-label="메이트랩 처음 화면으로">
+      <span class="seal logo" aria-hidden="true"><img class="lg-l" src="img/logo/matelab-light.png" alt=""><img class="lg-d" src="img/logo/matelab-dark.png" alt=""></span>
+      <span class="nm">메이트랩<small>수학</small></span>
+    </a>
+    <span class="row" style="flex-wrap:nowrap;min-width:0">
+      <span class="crumb" id="crumb"></span>
+      <a class="hhome" href="index.html">처음 화면</a>
+    </span>
+  </div>
+</header>
+
+<main class="wrap">
+<section id="m-gate">
+  <div class="lock">
+    <div class="big">수학 실험실</div>
+    <p class="hintline">수학 비밀번호를 입력하세요. 비밀번호는 수학 선생님께 물어보세요. 처음 화면으로 나가면 다시 잠깁니다.</p>
+    <input class="pin" id="gPin" type="password" inputmode="numeric" maxlength="8" placeholder="····" autocomplete="off" aria-label="수학 비밀번호">
+    <p class="err" id="gErr" role="alert"></p>
+    <div class="row" style="justify-content:center">
+      <button class="btn" id="gGo">입장</button>
+      <a class="btn plain" href="index.html" style="text-decoration:none;display:inline-flex;align-items:center">뒤로</a>
+    </div>
+  </div>
+</section>
+
+<section id="m-hub" hidden>
+  <p class="eyebrow">수학 수강생 전용</p>
+  <h1>수학 실험실</h1>
+  <p class="lead">식을 쓰면 그래프가 그려지고, 숫자를 움직이면 모양이 바뀝니다. 손으로 푼 것을 확인하고, 궁금한 것은 직접 바꿔 보면서 익혀 보세요.</p>
+  <button class="hero" id="heroBtn">
+    <svg viewBox="0 0 92 68" aria-hidden="true"><rect x="1" y="1" width="90" height="66" rx="9" fill="var(--ma-bg)"/><path d="M8 46H84M30 8V60" stroke="var(--mute)" stroke-width="1.2"/><path d="M10 12C22 70 40 70 52 34S74 4 84 30" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="34" r="4" fill="var(--p2)"/></svg>
+    <span><b>그래프 계산기</b><span>식을 입력하면 바로 그래프로. 함수·원·부등식의 영역까지 그릴 수 있어요.</span></span>
+    <span class="go" aria-hidden="true">→</span>
+  </button>
+  <div class="chips" id="subChips" role="group" aria-label="과목 고르기"></div>
+  <div id="hubList"></div>
+</section>
+
+<section id="m-lab" hidden>
+  <button class="backlink" id="labBack">← 도구 목록으로</button>
+  <p class="eyebrow" id="labEye"></p>
+  <h1 id="labTitle"></h1>
+  <p class="lead" id="labDesc"></p>
+  <div id="labBody"></div>
+</section>
+</main>
+
+<footer class="wrap">
+  <span>메이트학원 · 메이트랩 · <a href="https://mate4u.netlify.app/" target="_blank" rel="noopener">메이트학원 홈페이지 ↗</a></span>
+  <span style="display:flex;gap:16px"><a href="https://pf.kakao.com/_AALWX/chat" target="_blank" rel="noopener">목동관 카카오톡</a><a href="https://pf.kakao.com/_xfAZaX/chat" target="_blank" rel="noopener">김포관 카카오톡</a></span>
+</footer>
+
+<script src="js/math-core.js"></script>
+<script src="js/math-labs.js"></script>
+<script src="js/math-labs2.js"></script>
+<script src="js/math-app.js"></script>
+</body>
+</html>
