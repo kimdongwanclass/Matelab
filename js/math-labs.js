@@ -303,8 +303,8 @@ build(L){
   function inputs(){
     mw.innerHTML="";
     ["A","B"].forEach(n=>{ const grp=h("span","matrow"); grp.style.cssText="flex-wrap:nowrap;margin:0;gap:10px"; grp.appendChild(h("b",null,`<i>${n}</i> =`)); const g=h("div","mat"); g.style.gridTemplateColumns=`repeat(${s[n][0].length},auto)`;
-      s[n].forEach((row,i)=>row.forEach((v,j)=>{ const inp=h("input"); inp.type="text"; inp.inputMode="numeric"; inp.value=v; inp.dataset.m=n; inp.dataset.i=i; inp.dataset.j=j; inp.setAttribute("aria-label",`${n}의 ${i+1}행 ${j+1}열`);
-        inp.oninput=()=>{ const x=parseFloat(inp.value.replace("−","-")); s[n][i][j]=isNaN(x)?0:x; seen.clear(); L.update(); };
+      s[n].forEach((row,i)=>row.forEach((v,j)=>{ const inp=h("input"); inp.type="number"; inp.step="any"; inp.value=v; inp.dataset.m=n; inp.dataset.i=i; inp.dataset.j=j; inp.setAttribute("aria-label",`${n}의 ${i+1}행 ${j+1}열`);
+        inp.oninput=()=>{ const x=parseFloat(inp.value); s[n][i][j]=isNaN(x)?0:x; seen.clear(); L.update(); };
         inp.onfocus=()=>inp.select(); g.appendChild(inp); }));
       grp.appendChild(g); mw.appendChild(grp); });
   }

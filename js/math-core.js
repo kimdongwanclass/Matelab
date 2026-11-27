@@ -286,7 +286,17 @@ const Keypad=(()=>{
   function open(field){
     ensure(); if(cur===field&&el.isConnected) return;
     cur=field; field.wrap.after(el); document.body.classList.add("kp-open");
-    if(matchMedia("(max-width:900px)").matches) setTimeout(()=>field.wrap.scrollIntoView({block:"center",behavior:"smooth"}),60);
+    /* 모바일: 위에 붙어 있는 그래프와 아래 키패드 사이에 입력칸이 오도록 맞춘다 */
+    if(matchMedia("(max-width:900px)").matches) setTimeout(()=>{
+      if(cur!==field) return;
+      const st=document.querySelector(".stage"), sticky=st&&getComputedStyle(st).position==="sticky";
+      const hd=document.querySelector("header"), hb=hd?hd.getBoundingClientRect().bottom:0;
+      const r=field.wrap.getBoundingClientRect(), kt=el.getBoundingClientRect().top; let d=0;
+      if(sticky){ const sr=st.getBoundingClientRect(); d=r.top-(hb+sr.height+10);      /* 그래프가 위에 붙은 상태 기준 */
+        if(d<sr.top-hb) d=Math.max(0,r.bottom-(kt-6)); }                                  /* 아직 안 붙는 위치면 키패드 위로만 */
+      else if(r.top<hb+10||r.bottom>kt-6) d=r.top-(hb+10);
+      if(Math.abs(d)>2) window.scrollBy({top:d,behavior:"smooth"});
+    },140);
   }
   function close(){ if(el) el.remove(); document.body.classList.remove("kp-open"); if(cur) cur.input.blur(); cur=null; }
   return {open,close};
@@ -388,6 +398,8 @@ class Plot{
       if(had&&st&&!st.moved&&(mode==="pan"||mode==="tap")&&this.o.onTap){ const [px,py]=pos(e); this.o.onTap(this.ux(px),this.uy(py),px,py); }
       if(pts.size===0){ mode=null; st=null; hd=null; cv.style.cursor=""; }
     };
+    /* 끄는 동안에는 브라우저가 스크롤·튕김(fling)으로 가져가지 못하게 막는다 — 끌던 손을 뗀 직후의 누르기가 씹히는 것도 방지 */
+    cv.addEventListener("touchmove",e=>{ if(this.o.pan||this.o.lockTouch||mode==="handle") e.preventDefault(); },{passive:false});
     cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",e=>{ pts.delete(e.pointerId); if(!pts.size){mode=null;st=null;hd=null} });
     if(this.o.pan) cv.addEventListener("wheel",e=>{ e.preventDefault(); const [px,py]=pos(e); this.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.004),px,py); },{passive:false});
   }

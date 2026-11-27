@@ -352,38 +352,74 @@ build(L){
   ]);
 }});
 
-const DICE=["⚀","⚁","⚂","⚃","⚄","⚅"], die=()=>1+Math.floor(Math.random()*6);
+const die=()=>1+Math.floor(Math.random()*6);
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieFace=(v,cls="")=>`<span class="df ${cls}" role="img" aria-label="주사위 ${v}">${Array.from({length:9},(_,i)=>`<i${PIPS[v].includes(i)?' class="on"':""}></i>`).join("")}</span>`;
+const coinFace=(hd,cls="")=>`<span class="cf ${hd?"h":"t"} ${cls}">${hd?"앞":"뒤"}</span>`;
+const noMotion=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
+const turnTo=(cur,target,extra)=>cur+extra+((((target-(cur+extra))%360)+360)%360);
+/* 던져 올렸다 떨어지는 움직임 */
+function tossAnim(w,ms){ if(w.animate&&ms>0) w.animate([{transform:"translateY(0) scale(1)"},{transform:"translateY(-30px) scale(1.2)",offset:.42},{transform:"translateY(0) scale(1)",offset:.86},{transform:"translateY(-5px) scale(1)",offset:.93},{transform:"translateY(0) scale(1)"}],{duration:ms,easing:"ease-out"}); }
+function bigCoin(){
+  const w=h("div","toss"), e=h("div","coin3",`<span class="cs h">앞</span><span class="cs t">뒤</span>`); w.appendChild(e); let ang=0;
+  return {el:w,spin(on){ e.classList.toggle("spin",on); },
+    land(head,ms){ ang=turnTo(ang,head?0:180,ms>0?1440:0); e.style.transition=ms>0?`transform ${ms}ms cubic-bezier(.15,.6,.3,1)`:"none"; e.style.transform=`rotateX(${ang}deg)`; tossAnim(w,ms); }};
+}
+function bigDie(){
+  const w=h("div","toss"), e=h("div","cube",[1,2,3,4,5,6].map(v=>`<span class="cu f${v}">${dieFace(v)}</span>`).join("")); w.appendChild(e); let rx=0, ry=0;
+  const T={1:[0,0],6:[0,180],2:[0,-90],5:[0,90],3:[-90,0],4:[90,0]};
+  return {el:w,spin(on){ e.classList.toggle("spin",on); },
+    land(v,ms){ const ex=ms>0?720:0; rx=turnTo(rx,T[v][0],ex); ry=turnTo(ry,T[v][1],ex); e.style.transition=ms>0?`transform ${ms}ms cubic-bezier(.15,.6,.3,1)`:"none"; e.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`; tossAnim(w,ms); }};
+}
 lab({id:"prob",sub:["ps"],unit:"확률",title:"던져 보는 확률",
-desc:"동전이나 주사위를 실제로 던진 것처럼 실험해 보세요. 몇 번 던졌을 때는 들쭉날쭉하던 상대도수가, 많이 던질수록 수학적 확률에 가까워집니다.",
+desc:"동전이나 주사위를 직접 던져 보세요. 몇 번 던졌을 때는 들쭉날쭉하던 상대도수가, 많이 던질수록 수학적 확률에 가까워집니다.",
 build(L){
-  const EV={coin:{n:"동전의 앞면",p:1/2,ps:frac(1,2),roll(){ const v=Math.random()<.5; return [v,v?"앞":"뒤"]; }},
-    d3:{n:"주사위 3의 배수",p:1/3,ps:frac(1,3),roll(){ const v=die(); return [v%3===0,DICE[v-1]]; }},
-    s7:{n:"주사위 2개의 합이 7",p:1/6,ps:frac(1,6),roll(){ const a=die(), b=die(); return [a+b===7,DICE[a-1]+DICE[b-1]]; }}};
-  const s={ev:"coin",n:0,k:0,hist:[],last:[]};
-  const pl=L.plot({h:340,view:[0,50,-.08,1.08],equal:false,pan:false,aria:"시행 횟수에 따른 상대도수",onDraw(){ const C=pl.c, e=EV[s.ev];
+  const EV={coin:{p:1/2,ps:frac(1,2),objs:()=>[bigCoin()],roll(){ const v=Math.random()<.5; return {hit:v,v:[v]}; },mini:r=>coinFace(r.v[0],r.hit?"hit":""),say:r=>r.hit?"앞면!":"뒷면"},
+    d3:{p:1/3,ps:frac(1,3),objs:()=>[bigDie()],roll(){ const v=die(); return {hit:v%3===0,v:[v]}; },mini:r=>dieFace(r.v[0],r.hit?"hit":""),say:r=>`${r.v[0]} — ${r.hit?"3의 배수 ✓":"3의 배수가 아님"}`},
+    s7:{p:1/6,ps:frac(1,6),objs:()=>[bigDie(),bigDie()],roll(){ const a=die(), b=die(); return {hit:a+b===7,v:[a,b]}; },mini:r=>`<span class="pair${r.hit?" hit":""}">${dieFace(r.v[0])}${dieFace(r.v[1])}</span>`,say:r=>`${r.v[0]} + ${r.v[1]} = ${r.v[0]+r.v[1]}${r.hit?" ✓":""}`}};
+  const s={ev:"coin",n:0,k:0,hist:[]}; let objs=[], busy=false, alive=true, timers=[];
+  L.clean.push(()=>{ alive=false; timers.forEach(clearTimeout); });
+  const later=(f,ms)=>timers.push(setTimeout(()=>{ if(alive) f(); },ms));
+  const th=h("div","throw",`<div class="objs"></div><div class="res"><b aria-live="polite"></b><div class="minis"></div></div>`); L.stage.appendChild(th); L.stage.classList.add("has-throw");
+  const oEl=th.querySelector(".objs"), say=th.querySelector("b"), minis=th.querySelector(".minis");
+  const pl=L.plot({h:260,view:[0,50,-.08,1.08],equal:false,pan:false,aria:"던진 횟수에 따른 상대도수",onDraw(){ const C=pl.c, e=EV[s.ev];
     pl.hline(e.p,C.p[1],{dash:[6,5],w:1.8}); pl.text(pl.xmax,e.p,"수학적 확률",C.p[1],-76,-7);
     if(s.hist.length){ const c=pl.ctx; c.save(); c.strokeStyle=C.p[0]; c.lineWidth=2; c.lineJoin="round"; c.beginPath(); s.hist.forEach(([n,v],i)=>{ const X=pl.X(n), Y=pl.Y(v); i?c.lineTo(X,Y):c.moveTo(X,Y); }); c.stroke(); c.restore();
       const [n,v]=s.hist[s.hist.length-1]; pl.dot(n,v,C.p[0],{r:4.5}); } }});
-  const b1=L.box("무엇을 볼까요");
-  seg(b1,[["coin","동전 앞면"],["d3","주사위 3의 배수"],["s7","주사위 두 개 합 7"]],"coin",v=>{s.ev=v;reset()});
-  const br=h("div","row"); b1.appendChild(br);
-  [[1,"1번"],[10,"10번"],[100,"100번"],[1000,"1000번"]].forEach(([c,t])=>{ const b=h("button","btn sm",t+" 던지기"); b.type="button"; b.onclick=()=>run(c); br.appendChild(b); });
-  const rb=h("button","btn sm plain","처음부터"); rb.type="button"; rb.onclick=reset; br.appendChild(rb);
-  const lastEl=h("p","note"); lastEl.style.fontSize="18px"; b1.appendChild(lastEl);
+  const b1=L.box("무엇을 던질까요");
+  seg(b1,[["coin","동전 앞면"],["d3","주사위 3의 배수"],["s7","주사위 두 개 합 7"]],"coin",v=>{ if(busy) return; s.ev=v; reset(); });
+  const br=h("div","row"); b1.appendChild(br); const btns=[];
+  [[1,"1번"],[10,"10번"],[100,"100번"],[1000,"1000번"]].forEach(([c,t])=>{ const b=h("button","btn sm",t+" 던지기"); b.type="button"; b.onclick=()=>run(c); br.appendChild(b); btns.push(b); });
+  const rb=h("button","btn sm plain","처음부터"); rb.type="button"; rb.onclick=()=>{ if(!busy) reset(); }; br.appendChild(rb); btns.push(rb);
   const b2=L.box("읽어 보기"), o1=kv(b2,"던진 횟수"), o2=kv(b2,"사건이 일어난 횟수"), o3=kv(b2,"상대도수"), o4=kv(b2,"수학적 확률"), o5=kv(b2,"둘의 차이");
-  function reset(){ s.n=s.k=0; s.hist=[]; s.last=[]; L.update(); }
-  function run(c){ if(s.n+c>50000){ toast("5만 번까지만 던질 수 있어요"); return; } const e=EV[s.ev], every=Math.max(1,Math.floor((s.n+c)/600));
-    for(let i=0;i<c;i++){ const [hit,face]=e.roll(); s.n++; if(hit) s.k++; s.last.push(face); if(s.last.length>12) s.last.shift(); if(s.n<=600||s.n%every===0||i===c-1) s.hist.push([s.n,s.k/s.n]); }
-    if(s.hist.length>1500) s.hist=s.hist.filter((_,i)=>i%2===0||i===s.hist.length-1);
-    L.update(); }
+  function setObjs(){ oEl.innerHTML=""; objs=EV[s.ev].objs(); objs.forEach(o=>oEl.appendChild(o.el)); }
+  function reset(){ s.n=s.k=0; s.hist=[]; setObjs(); say.textContent="아래 버튼을 눌러 던져 보세요"; minis.innerHTML=""; L.update(); }
+  function commit(r){ s.n++; if(r.hit) s.k++; const every=Math.max(1,Math.floor(s.n/500)); if(s.n<=500||s.n%every===0) s.hist.push([s.n,s.k/s.n]); }
+  function lock(v){ busy=v; btns.forEach(b=>b.disabled=v); }
+  function run(c){
+    if(busy) return; if(s.n+c>50000){ toast("5만 번까지만 던질 수 있어요"); return; }
+    const e=EV[s.ev], rs=Array.from({length:c},()=>e.roll()), last=rs[c-1], still=noMotion();
+    const land=ms=>objs.forEach((o,i)=>o.land(last.v[i],ms));
+    const finish=()=>{ if(s.hist.length>1200) s.hist=s.hist.filter((_,i)=>i%2===0); s.hist.push([s.n,s.k/s.n]); lock(false); L.update(); };
+    lock(true); minis.innerHTML="";
+    if(still){ rs.forEach(commit); land(0); say.textContent=c===1?e.say(last):`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); finish(); return; }
+    if(c===1){ say.textContent="던지는 중…"; land(900); later(()=>{ commit(last); say.textContent=e.say(last); finish(); },920); return; }
+    if(c===10){ say.textContent="던지는 중…"; land(1000);
+      rs.forEach((r,i)=>later(()=>{ commit(r); minis.insertAdjacentHTML("beforeend",e.mini(r)); L.update(); if(i===9){ say.textContent=`10번 중 ${rs.filter(x=>x.hit).length}번 일어남`; finish(); } },120+i*95)); return; }
+    say.textContent="던지는 중…"; objs.forEach(o=>o.spin(true));
+    const dur=c>=1000?1500:1100, t0=performance.now(); let done=0;
+    (function step(now){ if(!alive) return; const want=Math.min(c,Math.ceil(c*(now-t0)/dur)); while(done<want) commit(rs[done++]); say.textContent=`던지는 중… ${done}번`; L.update();
+      if(done<c) requestAnimationFrame(step);
+      else { objs.forEach(o=>o.spin(false)); land(420); say.textContent=`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); later(finish,430); } })(t0);
+  }
   L.onUpdate=()=>{ const e=EV[s.ev], f=s.n?s.k/s.n:NaN;
     o1(s.n.toLocaleString()); o2(s.k.toLocaleString()); o3(s.n?`${frac(s.k,s.n)} ≈ ${fmt(f,4)}`:"—",true); o4(`${e.ps} ≈ ${fmt(e.p,4)}`); o5(s.n?fmt(Math.abs(f-e.p),4):"—");
-    lastEl.textContent=s.last.length?"최근 결과: "+s.last.join(" "):"버튼을 눌러 던져 보세요.";
     pl.setView(0,Math.max(50,s.n*1.05)); };
+  setObjs(); say.textContent="아래 버튼을 눌러 던져 보세요";
   L.missions([
     {t:"먼저 10번만 던져서 상대도수를 확인해 보세요.",ok:()=>s.n>=10&&s.n<100},
     {t:"1000번 넘게 던져 보세요. 그래프의 선이 어디로 모이나요?",ok:()=>s.n>=1000},
-    {t:"상대도수와 수학적 확률의 차이가 0.005보다 작아질 때까지 던져 보세요.",ok:()=>s.n>=500&&Math.abs(s.k/s.n-EV[s.ev].p)<.005}
+    {t:"상대도수와 수학적 확률의 차이가 0.005보다 작아질 때까지 던져 보세요.",ok:()=>!busy&&s.n>=500&&Math.abs(s.k/s.n-EV[s.ev].p)<.005}
   ]);
 }});
 
@@ -446,7 +482,7 @@ build(L){
 lab({id:"sample",sub:["ps"],unit:"통계",title:"표본평균의 분포",
 desc:"주사위를 n번 던져 나온 눈의 평균(표본평균)을 구하는 일을 수없이 반복해 봅니다. 표본의 크기 n이 커질수록 표본평균들이 모평균 3.5 주위로 좁게 모입니다.",
 build(L){
-  const s={n:2,means:[],last:null}; const MU=3.5, VAR=35/12; let bins=[], w=1, done={};
+  const s={n:2,means:[],last:null}; const MU=3.5, VAR=35/12; let bins=[], w=1, done={}, shown=0;
   const pl=L.plot({h:340,view:[.5,6.5,-.05,.8],equal:false,pan:false,aria:"표본평균의 분포",onDraw(){ const C=pl.c, T=s.means.length;
     if(T) bins.forEach((c,i)=>{ if(c) pl.rect(1-w/2+i*w+w*.06,0,1+w/2+i*w-w*.06,c/(T*w),C.p[0],.5); });
     pl.fn(x=>npdf(x,MU,Math.sqrt(VAR/s.n)),C.p[1],{w:2,alpha:s.n>=2?1:.35}); pl.vline(MU,C.mute,{dash:[4,5],w:1}); pl.text(MU,pl.ymax,"모평균 3.5",C.mute,6,16); }});
@@ -455,7 +491,7 @@ build(L){
   const br=h("div","row"); b1.appendChild(br);
   [[1,"1번"],[100,"100번"],[1000,"1000번"]].forEach(([c,t])=>{ const b=h("button","btn sm","표본 "+t+" 뽑기"); b.type="button"; b.onclick=()=>run(c); br.appendChild(b); });
   const rb=h("button","btn sm plain","처음부터"); rb.type="button"; rb.onclick=reset; br.appendChild(rb);
-  const le=h("p","note"); le.style.fontSize="15px"; b1.appendChild(le);
+  const le=h("div","note"); le.style.fontSize="14px"; b1.appendChild(le);
   const b2=L.box("읽어 보기"), o0=kv(b2,"뽑은 표본의 수"), o1=kv(b2,"이론: E(X̄) = m"), o2=kv(b2,"이론: V(X̄) = σ² / n"), o3=kv(b2,"실험: 표본평균들의 평균"), o4=kv(b2,"실험: 표본평균들의 분산");
   function setup(){ const n=s.n, g=n<=8?1:Math.ceil(n/8); w=g/n; bins=new Array(Math.round(5/w)+1).fill(0); }
   function reset(){ s.means=[]; s.last=null; setup(); L.update(); }
@@ -465,7 +501,7 @@ build(L){
   setup();
   L.onUpdate=()=>{ const T=s.means.length, mu=T?s.means.reduce((a,b)=>a+b)/T:NaN, va=T?s.means.reduce((a,b)=>a+(b-mu)**2,0)/T:NaN;
     o0(T.toLocaleString()); o1("3.5"); o2(`${frac(35,12)} ÷ ${s.n} ≈ ${fmt(VAR/s.n,4)}`,true); o3(T?fmt(mu,4):"—"); o4(T?fmt(va,4):"—",true);
-    le.textContent=s.last?`방금 뽑은 표본: ${s.last[0].slice(0,16).map(v=>DICE[v-1]).join(" ")}${s.n>16?" …":""} → 평균 ${fmt(s.last[1],3)}`:"버튼을 눌러 표본을 뽑아 보세요. 막대는 표본평균이 그 값으로 나온 비율입니다.";
+    if(s.last!==shown){ shown=s.last; le.innerHTML=s.last?`<span>방금 뽑은 표본 (주사위 ${s.n}개)</span><div class="minis">${s.last[0].map((v,i)=>dieFace(v).replace('class="df ','style="animation-delay:'+Math.min(i*45,900)+'ms" class="df ')).join("")}<b style="margin-left:6px">→ 평균 ${fmt(s.last[1],3)}</b></div>`:"버튼을 눌러 표본을 뽑아 보세요. 막대는 표본평균이 그 값으로 나온 비율입니다."; }
     const top=Math.max(npdf(MU,MU,Math.sqrt(VAR/s.n)),T?Math.max(...bins)/(T*w):0); pl.setView(.5,6.5,-top*.07,top*1.2);
     if(T>=1000) done[s.n]=va; };
   L.missions([

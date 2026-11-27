@@ -131,6 +131,8 @@ p{margin:0 0 13px;max-width:62ch}
 .subj[data-s="국어"]{background:var(--ko-fill);color:#231B00}
 .subj[data-s="영어"]{background:var(--en-fill);color:#fff}
 .subj[data-s="수학"]{background:#22C55E;color:#06240F}
+.coverrow.mathrow{gap:6px;margin:12px 0 8px}
+.coverrow.mathrow li{width:auto;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,#22C55E 14%,transparent);font-size:12.5px;font-weight:600}
 .tile[data-k="ma"]{--tc:#22C55E;--tw:color-mix(in srgb,#22C55E 14%,var(--card))}
 .tag.ma{background:color-mix(in srgb,#22C55E 16%,transparent);color:#16803C}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.ma{color:#4ADE80}}
@@ -735,13 +737,13 @@ function initHome(){
   };
   window._tile=tile;
   document.getElementById("homeMenu").innerHTML =
-    `<div class="hgroup"><h2 class="hgh hgh-plain"><span>어휘 학습</span></h2><div class="menu">${Object.keys(SUBJECTS).map(subjTile).join("")}</div></div>`
-    + `<div class="hgroup"><h2 class="hgh hgh-plain"><span>수학 학습 도구</span></h2><div class="menu"><a class="tile big-subj" data-k="ma" href="math.html" style="text-decoration:none;color:inherit">
+    `<div class="hgroup"><h2 class="hgh hgh-plain"><span>과목별 학습</span></h2><div class="menu">${subjTile("국어")}<a class="tile big-subj" data-k="ma" href="math.html" style="text-decoration:none;color:inherit">
       <span class="subj" data-s="수학">수학</span>
       <h3>수학 실험실</h3>
-      <p>식을 쓰면 그려 주는 그래프 계산기와 단원별 실험 도구 21개 · 공통수학1·2, 대수, 미적분Ⅰ, 확률과 통계</p>
+      <p>그래프 계산기 · 실험 도구 21개</p>
+      <ul class="coverrow mathrow"><li><span>공통수학1</span></li><li><span>공통수학2</span></li><li><span>대수</span></li><li><span>미적분Ⅰ</span></li><li><span>확률과 통계</span></li></ul>
       <span class="tag ma">수학 수강생 전용</span>
-    </a></div></div>`
+    </a>${Object.keys(SUBJECTS).filter(k=>k!=="국어").map(subjTile).join("")}</div></div>`
     + `<div class="hgroup g-etc"><h2 class="hgh"><span>문의</span></h2><div class="menu">${KAKAO.map(c=>`<a class="tile" data-k="contact" href="${c.url}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
       <span class="top"><span class="dot" style="background:${c.color}"></span>카카오톡 채널</span>
       <h3>${c.name} 문의하기</h3>

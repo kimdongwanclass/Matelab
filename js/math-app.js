@@ -59,7 +59,7 @@ function sha256(str){
     $("labTitle").textContent=def.title; $("labDesc").textContent=def.desc;
     $("crumb").innerHTML=`<b>${def.title}</b>`;
     show("lab");
-    try{ cur=mountLab($("labBody"),def); }
+    try{ cur=mountLab($("labBody"),def); window.__lab=cur; }
     catch(e){ console.error(e); $("labBody").innerHTML=`<p class="err">도구를 여는 중에 문제가 생겼습니다. 새로 고침해 주세요.</p>`; }
   }
   window.addEventListener("hashchange",route);
