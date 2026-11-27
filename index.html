@@ -131,8 +131,11 @@ p{margin:0 0 13px;max-width:62ch}
 .subj[data-s="국어"]{background:var(--ko-fill);color:#231B00}
 .subj[data-s="영어"]{background:var(--en-fill);color:#fff}
 .subj[data-s="수학"]{background:#22C55E;color:#06240F}
-.coverrow.mathrow{gap:6px;margin:12px 0 8px}
-.coverrow.mathrow li{width:auto;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,#22C55E 14%,transparent);font-size:12.5px;font-weight:600}
+.inlist{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column;gap:7px;text-align:left}
+.inlist li{display:flex;flex-direction:column;gap:1px;padding-left:10px;border-left:2px solid var(--line);line-height:1.45}
+.inlist b{font-size:13.5px;font-weight:700;color:var(--fg)}
+.inlist span{font-size:12.5px;color:var(--mute)}
+.tile.big-subj .tag{margin-top:auto;align-self:flex-start}
 .tile[data-k="ma"]{--tc:#22C55E;--tw:color-mix(in srgb,#22C55E 14%,var(--card))}
 .tag.ma{background:color-mix(in srgb,#22C55E 16%,transparent);color:#16803C}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.ma{color:#4ADE80}}
@@ -724,26 +727,24 @@ function initHome(){
       <p>어휘 ${c.items.length.toLocaleString()}개 · UNIT ${c.themes.length}개</p></span>
     </button>`;
   };
-  const subjTile=sj=>{
-    const S=SUBJECTS[sj], ks=Object.keys(COURSES).filter(k=>COURSES[k].subject===sj);
-    const words=ks.reduce((a,k)=>a+COURSES[k].items.length,0);
-    return `<button class="tile big-subj" data-k="${sj==="국어"?"ko":"en"}" onclick="go('subject','${sj}')">
+  /* 과목 타일: 과목명 + 학습하기, 안에 무엇이 있는지는 부제 목록으로 (어휘 외 콘텐츠가 늘면 줄만 추가) */
+  const subjCard=(sj,k,attrs,lines,tagStyle)=>`<${attrs.tag} class="tile big-subj" data-k="${k}" ${attrs.rest}>
       <span class="subj" data-s="${sj}">${sj}</span>
-      <h3>${esc(S.title)}</h3>
-      <p>교재 ${ks.length}권 · 어휘 ${words.toLocaleString()}개</p>
-      <ul class="coverrow">${ks.map(k=>`<li>${COURSES[k].cover?`<img src="${COURSES[k].cover}" alt="" loading="lazy">`:""}<span>${esc(COURSES[k].homeName||COURSES[k].book||COURSES[k].name)}</span></li>`).join("")}</ul>
-      <span class="tag" style="background:color-mix(in srgb,var(--${sj==="국어"?"ko":"en-fill"}) 12%,transparent);color:var(--${sj==="국어"?"ko":"en-fill"})">${sj} 수강생 전용</span>
-    </button>`;
+      <h3>${sj} 학습하기</h3>
+      <ul class="inlist">${lines.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join("")}</ul>
+      <span class="tag${tagStyle?"":" ma"}"${tagStyle?` style="${tagStyle}"`:""}>${sj} 수강생 전용</span>
+    </${attrs.tag}>`;
+  const subjTile=sj=>{
+    const ks=Object.keys(COURSES).filter(k=>COURSES[k].subject===sj), c=sj==="국어"?"ko":"en-fill";
+    return subjCard(sj,sj==="국어"?"ko":"en",{tag:"button",rest:`onclick="go('subject','${sj}')"`},
+      [["어휘",ks.map(k=>esc(COURSES[k].homeName||COURSES[k].book||COURSES[k].name)).join(" · ")]],
+      `background:color-mix(in srgb,var(--${c}) 12%,transparent);color:var(--${c})`);
   };
+  const mathTile=subjCard("수학","ma",{tag:"a",rest:`href="math.html" style="text-decoration:none;color:inherit"`},
+    [["그래프 계산기","식을 쓰면 바로 그래프로"],["실험 도구 21개","공통수학1·2 · 대수 · 미적분Ⅰ · 확률과 통계"]]);
   window._tile=tile;
   document.getElementById("homeMenu").innerHTML =
-    `<div class="hgroup"><h2 class="hgh hgh-plain"><span>과목별 학습</span></h2><div class="menu">${subjTile("국어")}<a class="tile big-subj" data-k="ma" href="math.html" style="text-decoration:none;color:inherit">
-      <span class="subj" data-s="수학">수학</span>
-      <h3>수학 실험실</h3>
-      <p>그래프 계산기 · 실험 도구 21개</p>
-      <ul class="coverrow mathrow"><li><span>공통수학1</span></li><li><span>공통수학2</span></li><li><span>대수</span></li><li><span>미적분Ⅰ</span></li><li><span>확률과 통계</span></li></ul>
-      <span class="tag ma">수학 수강생 전용</span>
-    </a>${Object.keys(SUBJECTS).filter(k=>k!=="국어").map(subjTile).join("")}</div></div>`
+    `<div class="hgroup"><h2 class="hgh hgh-plain"><span>과목별 학습</span></h2><div class="menu">${subjTile("국어")}${mathTile}${Object.keys(SUBJECTS).filter(k=>k!=="국어").map(subjTile).join("")}</div></div>`
     + `<div class="hgroup g-etc"><h2 class="hgh"><span>문의</span></h2><div class="menu">${KAKAO.map(c=>`<a class="tile" data-k="contact" href="${c.url}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
       <span class="top"><span class="dot" style="background:${c.color}"></span>카카오톡 채널</span>
       <h3>${c.name} 문의하기</h3>

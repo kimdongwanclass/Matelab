@@ -380,7 +380,7 @@ build(L){
   const s={ev:"coin",n:0,k:0,hist:[]}; let objs=[], busy=false, alive=true, timers=[];
   L.clean.push(()=>{ alive=false; timers.forEach(clearTimeout); });
   const later=(f,ms)=>timers.push(setTimeout(()=>{ if(alive) f(); },ms));
-  const th=h("div","throw",`<div class="objs"></div><div class="res"><b aria-live="polite"></b><div class="minis"></div></div>`); L.stage.appendChild(th); L.stage.classList.add("has-throw");
+  const th=h("div","throw",`<div class="objs"></div><div class="res"><b aria-live="polite"></b></div><div class="minis" aria-label="최근 결과"></div>`); L.stage.appendChild(th); L.stage.classList.add("has-throw");
   const oEl=th.querySelector(".objs"), say=th.querySelector("b"), minis=th.querySelector(".minis");
   const pl=L.plot({h:260,view:[0,50,-.08,1.08],equal:false,pan:false,aria:"던진 횟수에 따른 상대도수",onDraw(){ const C=pl.c, e=EV[s.ev];
     pl.hline(e.p,C.p[1],{dash:[6,5],w:1.8}); pl.text(pl.xmax,e.p,"수학적 확률",C.p[1],-76,-7);
@@ -402,15 +402,15 @@ build(L){
     const land=ms=>objs.forEach((o,i)=>o.land(last.v[i],ms));
     const finish=()=>{ if(s.hist.length>1200) s.hist=s.hist.filter((_,i)=>i%2===0); s.hist.push([s.n,s.k/s.n]); lock(false); L.update(); };
     lock(true); minis.innerHTML="";
-    if(still){ rs.forEach(commit); land(0); say.textContent=c===1?e.say(last):`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); finish(); return; }
+    if(still){ rs.forEach(commit); land(0); say.textContent=c===1?e.say(last):`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); minis.scrollLeft=minis.scrollWidth; finish(); return; }
     if(c===1){ say.textContent="던지는 중…"; land(900); later(()=>{ commit(last); say.textContent=e.say(last); finish(); },920); return; }
     if(c===10){ say.textContent="던지는 중…"; land(1000);
-      rs.forEach((r,i)=>later(()=>{ commit(r); minis.insertAdjacentHTML("beforeend",e.mini(r)); L.update(); if(i===9){ say.textContent=`10번 중 ${rs.filter(x=>x.hit).length}번 일어남`; finish(); } },120+i*95)); return; }
+      rs.forEach((r,i)=>later(()=>{ commit(r); minis.insertAdjacentHTML("beforeend",e.mini(r)); minis.scrollLeft=minis.scrollWidth; L.update(); if(i===9){ say.textContent=`10번 중 ${rs.filter(x=>x.hit).length}번 일어남`; finish(); } },120+i*95)); return; }
     say.textContent="던지는 중…"; objs.forEach(o=>o.spin(true));
     const dur=c>=1000?1500:1100, t0=performance.now(); let done=0;
     (function step(now){ if(!alive) return; const want=Math.min(c,Math.ceil(c*(now-t0)/dur)); while(done<want) commit(rs[done++]); say.textContent=`던지는 중… ${done}번`; L.update();
       if(done<c) requestAnimationFrame(step);
-      else { objs.forEach(o=>o.spin(false)); land(420); say.textContent=`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); later(finish,430); } })(t0);
+      else { objs.forEach(o=>o.spin(false)); land(420); say.textContent=`${c}번 중 ${rs.filter(r=>r.hit).length}번 일어남`; minis.innerHTML=rs.slice(-10).map(e.mini).join(""); minis.scrollLeft=minis.scrollWidth; later(finish,430); } })(t0);
   }
   L.onUpdate=()=>{ const e=EV[s.ev], f=s.n?s.k/s.n:NaN;
     o1(s.n.toLocaleString()); o2(s.k.toLocaleString()); o3(s.n?`${frac(s.k,s.n)} ≈ ${fmt(f,4)}`:"—",true); o4(`${e.ps} ≈ ${fmt(e.p,4)}`); o5(s.n?fmt(Math.abs(f-e.p),4):"—");
