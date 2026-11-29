@@ -1,0 +1,8 @@
+# 메이트랩 — 빌드 없이 저장소를 그대로 올린다. 함수(netlify/functions)만 따로 묶인다.
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"
+  # 잠긴 파일은 사이트에서는 막고(_redirects), 함수만 읽을 수 있게 함께 묶는다
+  included_files = ["locked/**"]

@@ -35,7 +35,7 @@
   <div class="lock">
     <div class="big">수학 실험실</div>
     <p class="hintline">수학 비밀번호를 입력하세요. 비밀번호는 수학 선생님께 물어보세요. 처음 화면으로 나가면 다시 잠깁니다.</p>
-    <input class="pin" id="gPin" type="password" inputmode="numeric" maxlength="8" placeholder="····" autocomplete="off" aria-label="수학 비밀번호">
+    <input class="pin" id="gPin" type="password" maxlength="64" placeholder="····" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="수학 비밀번호">
     <p class="err" id="gErr" role="alert"></p>
     <div class="row" style="justify-content:center">
       <button class="btn" id="gGo">입장</button>
@@ -72,9 +72,6 @@
 </footer>
 
 <script src="js/math-core.js"></script>
-<script src="js/math-labs.js"></script>
-<script src="js/math-labs2.js"></script>
-<script src="js/math-notes.js"></script>
 <script src="js/math-app.js"></script>
 </body>
 </html>
