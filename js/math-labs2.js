@@ -99,7 +99,8 @@ build(L){
   seg(b1,[["sin","sin"],["cos","cos"],["tan","tan"]],"sin",v=>{s.fn=v;L.update()});
   slider(b1,{label:"<i>a</i>",plain:"a",min:-4,max:4,step:.5,value:1,on:v=>{s.a=v;L.update()}});
   slider(b1,{label:"<i>b</i>",plain:"b",min:.5,max:4,step:.5,value:1,on:v=>{s.b=v;L.update()}});
-  slider(b1,{label:"<i>c</i>",plain:"c",min:-12,max:12,step:1,value:0,fmt:v=>piFmt(v*Math.PI/6,true),on:v=>{s.k=v;L.update()}});
+  slider(b1,{label:"<i>c</i>",plain:"c",min:-12,max:12,step:1,value:0,fmt:v=>piFmt(v*Math.PI/6,true),raw:v=>v*Math.PI/6,inv:x=>+(x/(Math.PI/6)).toFixed(9),on:v=>{s.k=v;L.update()}});
+  b1.appendChild(h("p","note","막대 오른쪽 위의 숫자를 누르면 값을 직접 넣을 수 있어요. c는 π/2 처럼 π 가 들어간 값으로 넣습니다 (π/6 단위)."));
   slider(b1,{label:"<i>d</i>",plain:"d",min:-4,max:4,step:.5,value:0,on:v=>{s.d=v;L.update()}});
   const b2=L.box("읽어 보기"), o1=kv(b2,"식"), o2=kv(b2,"주기"), o3=kv(b2,"최댓값"), o4=kv(b2,"최솟값"), o5=kv(b2,"기본 그래프에서 x축 방향으로");
   const f=x=>s.a*Math[s.fn](s.b*x+s.k*Math.PI/6)+s.d;
@@ -240,7 +241,7 @@ build(L){
   const b1=L.box("함수와 점");
   const F=fxField(b1,"f(x)","x^3-3x",()=>{ use(); L.update(); });
   const sa=slider(b1,{label:"점의 <i>x</i>좌표 <i>a</i>",plain:"a",min:-5,max:5,step:.05,value:.5,on:v=>{s.a=v;L.update()}});
-  slider(b1,{label:"두 점 사이 간격 <i>h</i>",plain:"h",min:-3,max:.3,step:.05,value:0,fmt:v=>fmt(Math.pow(10,v),3),on:v=>{s.e=v;L.update()}});
+  slider(b1,{label:"두 점 사이 간격 <i>h</i>",plain:"h",min:-3,max:.3,step:.05,value:0,fmt:v=>fmt(Math.pow(10,v),3),raw:v=>Math.pow(10,v),inv:x=>Math.log10(x),on:v=>{s.e=v;L.update()}});
   toggle(b1,"할선 보기 (평균변화율)",true,v=>{s.sec=v;L.update()});
   toggle(b1,"접선 보기 (미분계수)",true,v=>{s.tan=v;L.update()});
   const b2=L.box("읽어 보기"), o1=kv(b2,"점"), o2=kv(b2,"평균변화율"), o3=kv(b2,"미분계수 f′(a)"), o4=kv(b2,"접선의 방정식"), o5=kv(b2,"이 점에서 함수는"), o6=kv(b2,"기울기가 0인 곳");
@@ -432,7 +433,7 @@ build(L){
     if(s.nor&&sd>0) pl.fn(x=>npdf(x,m,sd),C.p[2],{w:2.2});
     pl.vline(m,C.mute,{dash:[4,5],w:1}); pl.text(m,pl.ymax,"평균 "+fmt(m,2),C.mute,6,16); }});
   const b1=L.box("B(n, p)");
-  slider(b1,{label:"시행 횟수 <i>n</i>",plain:"n",min:1,max:100,step:1,value:10,on:v=>{ s.n=v; [sa,sb].forEach(S=>{ S.o.max=v; S.el.querySelector("input").max=v; }); if(s.a>v){s.a=v;sa.set(v,true)} if(s.b>v){s.b=v;sb.set(v,true)} L.update(); }});
+  slider(b1,{label:"시행 횟수 <i>n</i>",plain:"n",min:1,max:100,step:1,value:10,on:v=>{ s.n=v; [sa,sb].forEach(S=>{ S.o.max=v; S.el.querySelector("input[type=range]").max=v; }); if(s.a>v){s.a=v;sa.set(v,true)} if(s.b>v){s.b=v;sb.set(v,true)} L.update(); }});
   slider(b1,{label:"성공 확률 <i>p</i>",plain:"p",min:.05,max:.95,step:.05,value:.5,on:v=>{s.p=v;L.update()}});
   toggle(b1,"정규분포 곡선 겹쳐 보기",false,v=>{s.nor=v;L.update()});
   const b2=L.box("확률 구하기 P(a ≤ X ≤ b)");

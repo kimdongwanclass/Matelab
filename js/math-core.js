@@ -22,14 +22,82 @@ function piFmt(v,html){
   const top=(a===1?"":a)+"π";
   return b===1?s+top:(html?s+frac(top,b):s+top+"/"+b);
 }
-/* 다항식 계수(높은 차수부터) → 보기 좋은 식 */
+/* ===== 정확한 값으로 표시 (분수 · 근호 · π) =====
+   소수 대신 교과서에 나오는 모양으로 보여 준다. 알아볼 수 없는 수만 소수로 둔다. */
+const rtH=s=>`<span class="rt"><span>√</span><span class="rb">${s}</span></span>`;
+/* 가까운 유리수 [분자, 분모] (분모 maxQ 이하), 없으면 null */
+function ratOf(v,maxQ=12,tol=1e-9){
+  if(typeof v!=="number"||!isFinite(v)) return null;
+  for(let q=1;q<=maxQ;q++){ const t=v*q, p=Math.round(t); if(Math.abs(t-p)<tol*Math.max(1,Math.abs(t))) return [p,q]; }
+  return null;
+}
+/* n = s²·m (m은 제곱인수가 없는 수) */
+function sqfree(n){ let s=1, m=n; for(let i=2;i*i<=m;i++) while(m%(i*i)===0){ m/=i*i; s*=i; } return [s,m]; }
+const SQF=[]; for(let n=2;n<=110;n++) if(sqfree(n)[0]===1) SQF.push(n);
+/* 유리수 계산 [분자, 분모] */
+const Q={
+  of(v,maxQ=1000){ return ratOf(v,maxQ,1e-10)||[v,1]; },
+  ok:a=>Number.isInteger(a[0])&&Number.isInteger(a[1]),
+  red(a){ let [n,d]=a; if(d<0){ n=-n; d=-d; } if(Q.ok([n,d])){ const g=gcd(n,d)||1; n/=g; d/=g; } else { n=n/d; d=1; } return [n,d]; },
+  add:(a,b)=>Q.red([a[0]*b[1]+b[0]*a[1],a[1]*b[1]]),
+  mul:(a,b)=>Q.red([a[0]*b[0],a[1]*b[1]]),
+  div:(a,b)=>Q.red([a[0]*b[1],a[1]*b[0]]),
+  neg:a=>[-a[0],a[1]], abs:a=>[Math.abs(a[0]),a[1]],
+  val:a=>a[0]/a[1],
+  str(a,html=true){ const [n,d]=a; if(d===1||!Q.ok(a)) return fmt(n/d); return (n<0?"−":"")+(html?frac(Math.abs(n),d):Math.abs(n)+"/"+d); }
+};
+/* (p + q√n)/r  (모두 정수) 를 보기 좋게.  o.pm: ± 로 한 번에, o.i: 허수 단위 i 붙이기 */
+function surd(p,q,n,r,html=true,o={}){
+  if(r<0){ p=-p; q=-q; r=-r; }
+  const g=gcd(gcd(p,q),r)||1; p/=g; q/=g; r/=g;
+  if(n===1&&!o.i&&!o.pm){ p+=q; q=0; }
+  if(q===0) return Q.str(Q.red([p,r]),html);
+  const aq=Math.abs(q);
+  const R=n===1?(aq===1&&o.i?"":aq)+(o.i?"<i>i</i>":""):(aq===1?"":aq)+(html?rtH(n):"√"+n)+(o.i?(html?"<i>i</i>":"i"):"");
+  if(p===0){ const sg=o.pm?"±":q<0?"−":""; return r===1?sg+R:sg+(html?frac(R,r):R+"/"+r); }
+  const num=fmt(p)+(o.pm?" ± ":q<0?" − ":" + ")+R;
+  return r===1?num:(html?frac(num,r):"("+num+")/"+r);
+}
+/* √(P/Q) (P, Q는 정수) → [정수 s, m, 분모]  즉 s√m / 분모 */
+function rootOfRat(P,Qd){ const [s,m]=sqfree(P*Qd); const g=gcd(s,Qd)||1; return [s/g,m,Qd/g]; }
+/* 수 하나를 정확한 모양으로 알아보기 → {p,q,n,r} 또는 {pi,p,r} 또는 null */
+function exParts(v){
+  if(typeof v!=="number"||!isFinite(v)) return null;
+  let r=ratOf(v,12); if(r) return {p:r[0],q:0,n:1,r:r[1]};
+  const k=v*1000; if(Math.abs(k-Math.round(k))<1e-9*Math.max(1,Math.abs(k))) return null;      /* 2.05 같은 소수는 그대로 */
+  r=ratOf(v/Math.PI,12); if(r) return {pi:1,p:r[0],r:r[1]};
+  r=ratOf(v*v,144); if(r&&r[0]>0&&r[0]*r[1]<4e6){ const [s,m,d]=rootOfRat(r[0],r[1]); if(m<1000) return {p:0,q:v<0?-s:s,n:m,r:d}; }
+  for(let d=1;d<=12;d++){ const t=v*d;
+    for(const n of SQF){ const w=Math.sqrt(n);
+      for(let q=1;q<=12;q++) for(const sg of [1,-1]){ const p=t-sg*q*w, pr=Math.round(p);
+        if(Math.abs(p-pr)<1e-8&&Math.abs(pr)<=200) return {p:pr,q:sg*q,n,r:d}; } } }
+  return null;
+}
+/* 정확한 모양(없으면 소수 d자리).  html=false 면 그래프 위에 쓸 글자로 */
+function ex(v,html=true,d=3){
+  const e=exParts(v); if(!e) return fmt(v,d);
+  if(e.pi){ if(e.p===0) return "0"; const a=Math.abs(e.p), top=(a===1?"":a)+"π", s=e.p<0?"−":""; return e.r===1?s+top:s+(html?frac(top,e.r):top+"/"+e.r); }
+  return surd(e.p,e.q,e.n,e.r,html);
+}
+const sgnx=v=>(v<0?"− ":"+ ")+ex(Math.abs(v));
+/* 이차방정식 ax² + bx + c = 0 의 근을 정확한 모양으로 (계수가 유리수일 때) */
+function quadRoots(a,b,c){
+  const qa=Q.of(a), qb=Q.of(b), qc=Q.of(c); if(![qa,qb,qc].every(Q.ok)) return null;
+  const L=[qa,qb,qc].reduce((l,x)=>l*x[1]/gcd(l,x[1]),1), A=qa[0]*L/qa[1], B=qb[0]*L/qb[1], C=qc[0]*L/qc[1], D=B*B-4*A*C;
+  if(!Number.isSafeInteger(D)||Math.abs(D)>1e12) return null;
+  const [s,m]=D===0?[0,1]:sqfree(Math.abs(D)), one=(sg,html)=>surd(-B,sg*s,m,2*A,html,{i:D<0});
+  const lo=A>0?-1:1;                                   /* 작은 근의 부호 */
+  return {D, lo:[one(lo,true),one(lo,false)], hi:[one(-lo,true),one(-lo,false)], pm:m===1&&D>0?null:surd(-B,s,m,2*A,true,{pm:1,i:D<0})};
+}
+/* 다항식 계수(높은 차수부터, 수 또는 [분자,분모]) → 보기 좋은 식 */
 function polyHTML(c,v="x"){
   const out=[], n=c.length-1;
   c.forEach((k,i)=>{
-    const p=n-i; if(Math.abs(k)<1e-12) return;
-    const a=Math.abs(k);
-    const term=((p===0||Math.abs(a-1)>1e-12)?fmt(a):"")+(p>0?`<i>${v}</i>`+(p>1?`<sup>${p}</sup>`:""):"");
-    out.push((k<0?(out.length?" − ":"−"):(out.length?" + ":""))+term);
+    const isQ=Array.isArray(k), kv=isQ?k[0]/k[1]:k;
+    const p=n-i; if(Math.abs(kv)<1e-12) return;
+    const a=Math.abs(kv);
+    const term=((p===0||Math.abs(a-1)>1e-12)?(isQ?Q.str(Q.abs(k)):ex(a)):"")+(p>0?`<i>${v}</i>`+(p>1?`<sup>${p}</sup>`:""):"");
+    out.push((kv<0?(out.length?" − ":"−"):(out.length?" + ":""))+term);
   });
   return out.join("")||"0";
 }
@@ -206,15 +274,44 @@ function nPr(n,r){ if(r<0||r>n) return 0; let v=1; for(let i=0;i<r;i++) v*=n-i; 
 /* ===== 화면 부품 ===== */
 function h(tag,cls,html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
 function toast(msg){ const t=h("div","toast",msg); t.setAttribute("role","status"); document.body.appendChild(t); setTimeout(()=>t.remove(),2300); }
+/* 식에서 숫자 하나 읽기 (3/2, √2, π/3 도 됨) */
+function numOf(str){
+  const a=parse(str); if(a.t==="rel"||varsOf(a).size) throw new Error("숫자만 넣어 주세요");
+  const v=compile(a)(0,0,{}); if(typeof v!=="number"||!isFinite(v)) throw new Error("숫자로 읽을 수 없어요"); return v;
+}
+/* 조절 막대. 오른쪽 위 숫자를 누르면 원하는 값을 직접 넣을 수 있다.
+   o.inv: 넣은 수 → 막대 값, o.raw: 막대 값 → 넣을 때 보여 줄 수 (표시 단위가 다른 막대용) */
 function slider(host,o){
-  const dec=(String(o.step).split(".")[1]||"").length, f=o.fmt||(v=>fmt(v,dec));
-  const w=h("div","sl",`<span class="sl-n mx">${o.label}</span><output></output><div class="sl-r"><button type="button" aria-label="${o.plain||""} 줄이기">−</button><input type="range" min="${o.min}" max="${o.max}" step="${o.step}" aria-label="${o.plain||o.label.replace(/<[^>]+>/g,"")}"><button type="button" aria-label="${o.plain||""} 늘리기">+</button></div>`);
+  const dec=(String(o.step).split(".")[1]||"").length, intStep=Number.isInteger(o.step);
+  const f=o.fmt||(v=>{ const k=v*1000; return Math.abs(k-Math.round(k))<1e-9*Math.max(1,Math.abs(k))?fmt(v,Math.max(dec,3)):ex(v); });
+  const name=o.plain||o.label.replace(/<[^>]+>/g,"");
+  const w=h("div","sl",`<span class="sl-n mx">${o.label}</span><span class="sl-v"><output role="button" tabindex="0" title="눌러서 숫자 직접 입력" aria-label="${name} 값 직접 입력"></output><input class="sl-in" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" hidden aria-label="${name} 값"></span><div class="sl-r"><button type="button" aria-label="${o.plain||""} 줄이기">−</button><input type="range" min="${o.min}" max="${o.max}" step="${o.step}" aria-label="${name}"><button type="button" aria-label="${o.plain||""} 늘리기">+</button></div>`);
   host.appendChild(w);
-  const inp=w.querySelector("input"), out=w.querySelector("output"), [bm,bp]=w.querySelectorAll("button");
-  const S={ get v(){return +inp.value}, set(v,quiet){ inp.value=v; out.innerHTML=f(+inp.value); if(!quiet&&o.on) o.on(+inp.value); }, el:w };
-  inp.addEventListener("input",()=>{ out.innerHTML=f(+inp.value); o.on&&o.on(+inp.value); });
-  bm.onclick=()=>S.set(Math.max(o.min,+(S.v-o.step).toFixed(6)));
-  bp.onclick=()=>S.set(Math.min(o.max,+(S.v+o.step).toFixed(6)));
+  const inp=w.querySelector("input[type=range]"), out=w.querySelector("output"), tin=w.querySelector(".sl-in"), [bm,bp]=w.querySelectorAll("button");
+  let val=o.value, editing=false;
+  const S={ get v(){return val}, set(v,quiet){ val=v; inp.value=v; out.innerHTML=f(val); if(!quiet&&o.on) o.on(val); }, el:w };
+  inp.addEventListener("input",()=>{ val=+inp.value; out.innerHTML=f(val); o.on&&o.on(val); });
+  const grid=v=>+(Math.round((v-o.min)/o.step)*o.step+o.min).toFixed(6);
+  bm.onclick=()=>{ const g=grid(val); S.set(Math.max(o.min,g<val-1e-9?g:+(g-o.step).toFixed(6))); };
+  bp.onclick=()=>{ const g=grid(val); S.set(Math.min(o.max,g>val+1e-9?g:+(g+o.step).toFixed(6))); };
+  /* 직접 입력 */
+  const field={wrap:w,input:tin,onClose:()=>finish()};
+  function start(){
+    if(editing) return; editing=true;
+    const r=o.raw?o.raw(val):val; tin.value=String(+r.toFixed(6)); out.hidden=true; tin.hidden=false;
+    tin.focus({preventScroll:true}); tin.select(); Keypad.open(field);
+  }
+  function finish(){
+    if(!editing) return; editing=false; tin.hidden=true; out.hidden=false;
+    const t=tin.value.trim(); if(!t) return;
+    let v; try{ v=numOf(t); if(o.inv) v=o.inv(v); if(typeof v!=="number"||!isFinite(v)) throw 0; }catch(e){ toast("숫자로 읽을 수 없어요. 예: 2.5, 3/2, √2"); return; }
+    if(intStep) v=Math.round(v/o.step)*o.step; else { const g=grid(v); if(Math.abs(g-v)<1e-9) v=g; }
+    if(v<o.min||v>o.max){ v=Math.max(o.min,Math.min(o.max,v)); toast(`${f(o.min)}부터 ${f(o.max)}까지 넣을 수 있어요`); }
+    S.set(v);
+  }
+  out.onclick=start; out.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); start(); } };
+  tin.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); Keypad.is(field)?Keypad.close():finish(); } if(e.key==="Escape"){ tin.value=""; Keypad.is(field)?Keypad.close():finish(); } });
+  tin.addEventListener("blur",()=>setTimeout(()=>{ if(editing&&document.activeElement!==tin){ if(Keypad.is(field)) Keypad.close(); else finish(); } },160));
   S.set(o.value,true); return S;
 }
 function seg(host,opts,value,on){
@@ -230,7 +327,7 @@ function toggle(host,label,value,on){
 }
 function kv(host,label){
   const w=h("div","kv",`<span>${label}</span><b class="mx"></b>`); host.appendChild(w);
-  const b=w.querySelector("b"); return (html,hl)=>{ b.innerHTML=html; b.classList.toggle("hl",!!hl); };
+  const b=w.querySelector("b"), f=(html,hl)=>{ b.innerHTML=html; b.classList.toggle("hl",!!hl); }; f.el=w; return f;
 }
 function stepper(host,label,min,max,value,on){
   const w=h("span","stp",`<span class="mx">${label}</span><button type="button" aria-label="${label} 줄이기">−</button><b></b><button type="button" aria-label="${label} 늘리기">+</button>`); host.appendChild(w);
@@ -285,6 +382,7 @@ const Keypad=(()=>{
   }
   function open(field){
     ensure(); if(cur===field&&el.isConnected) return;
+    if(cur&&cur!==field&&cur.onClose){ const c=cur; cur=null; c.onClose(); }
     cur=field; field.wrap.after(el); document.body.classList.add("kp-open");
     /* 모바일: 위에 붙어 있는 그래프와 아래 키패드 사이에 입력칸이 오도록 맞춘다 */
     if(matchMedia("(max-width:900px)").matches) setTimeout(()=>{
@@ -298,8 +396,8 @@ const Keypad=(()=>{
       if(Math.abs(d)>2) window.scrollBy({top:d,behavior:"smooth"});
     },140);
   }
-  function close(){ if(el) el.remove(); document.body.classList.remove("kp-open"); if(cur) cur.input.blur(); cur=null; }
-  return {open,close};
+  function close(){ const c=cur; cur=null; if(el) el.remove(); document.body.classList.remove("kp-open"); if(c){ c.input.blur(); c.onClose&&c.onClose(); } }
+  return {open,close,is:f=>cur===f};
 })();
 /* 수식 입력칸: 누르면 키패드가 열리고, 아래에 교과서 모양으로 다시 보여 준다 */
 function mathField(host,o){
@@ -423,7 +521,7 @@ class Plot{
   grid(){
     const c=this.ctx, T=this.c, W=this.W, H=this.H;
     let stx=niceStep(64/this.sx); const sty=niceStep(52/this.sy);
-    if(this.o.piX){ stx=Math.PI/2; while(stx*this.sx<46) stx*=2; if(stx*this.sx>190) stx/=2; if(stx*this.sx>190) stx/=1.5; }
+    if(this.o.piX){ stx=Math.PI/2; while(stx*this.sx<46) stx*=2; if(stx*this.sx>190) stx/=2; if(stx*this.sx>190) stx/=1.5; if(stx*this.sx>190) stx/=2; }
     c.save(); c.lineWidth=1; c.strokeStyle=T.grid; c.beginPath();
     for(let k=Math.ceil(this.xmin/stx);k*stx<=this.xmax;k++){ const X=Math.round(this.X(k*stx))+.5; c.moveTo(X,0); c.lineTo(X,H); }
     for(let k=Math.ceil(this.ymin/sty);k*sty<=this.ymax;k++){ const Y=Math.round(this.Y(k*sty))+.5; c.moveTo(0,Y); c.lineTo(W,Y); }

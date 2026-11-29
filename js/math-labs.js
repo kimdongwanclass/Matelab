@@ -2,16 +2,18 @@
 /* 수학 실험실 도구 ①: 틀 · 그래프 계산기 · 공통수학1 · 공통수학2 */
 const LABS=[]; const lab=d=>LABS.push(d);
 const SUBS=[["c1","공통수학1"],["c2","공통수학2"],["al","대수"],["ca","미적분Ⅰ"],["ps","확률과 통계"]];
-const pt=(x,y,d=2)=>`(${fmt(x,d)}, ${fmt(y,d)})`;
+/* 좌표는 분수·근호·π 모양 그대로 (알아볼 수 없으면 소수) */
+const pt=(x,y,d=2)=>`(${ex(x,false,d)}, ${ex(y,false,d)})`;
 const M=s=>`<span class="mx">${s}</span>`;
 /* (x − p)² 꼴 */
-const sq=(v,p)=>Math.abs(p)<1e-12?`<i>${v}</i><sup>2</sup>`:`(<i>${v}</i> ${sgn(-p)})<sup>2</sup>`;
-const tail=q=>Math.abs(q)<1e-12?"":" "+sgn(q);
+const sq=(v,p)=>Math.abs(p)<1e-12?`<i>${v}</i><sup>2</sup>`:`(<i>${v}</i> ${sgnx(-p)})<sup>2</sup>`;
+const tail=q=>Math.abs(q)<1e-12?"":" "+sgnx(q);
 
 function mountLab(root,def){
   root.innerHTML="";
   const grid=h("div","lab-grid"), stage=h("div","stage"), ctrl=h("div","ctrl"); grid.append(stage,ctrl); root.appendChild(grid);
   const L={stage,ctrl,plots:[],ms:[],clean:[],ready:false,
+    showStage(v){ stage.hidden=!v; grid.classList.toggle("one",!v); },
     plot(o){ o=Object.assign({onChange:()=>L.update()},o); const p=new Plot(stage,o); L.plots.push(p); if(L.plots.length>1) stage.classList.add("multi"); return p; },
     one(){ grid.classList.add("one"); stage.remove(); },
     box(title,cls){ const b=h("section","box"+(cls?" "+cls:"")); if(title) b.appendChild(h("h3",null,title)); ctrl.appendChild(b); return b; },
@@ -38,8 +40,8 @@ build(L){
   const pl=L.plot({h:440,view:[-8,8,-5,5],onDraw:draw,onTap:tap,onView:()=>calc(),aria:"입력한 식의 그래프"});
   const bx=L.box("식 입력"), list=h("div"); bx.appendChild(list);
   const addB=h("button","btn sm plain","+ 식 추가"); addB.type="button"; bx.appendChild(addB);
-  bx.appendChild(h("p","note","y = … 꼴의 함수, x² + y² = 9 같은 도형, y &lt; x + 1 같은 부등식의 영역을 그릴 수 있어요."));
-  const pb=L.box("문자 값 바꾸기"); pb.hidden=true;
+  bx.appendChild(h("p","note","y = … 꼴의 함수, x² + y² = 9 같은 도형, y &lt; x + 1 같은 부등식의 영역을 그릴 수 있어요. sin, cos, tan 이 들어가면 x축 눈금이 π 로 바뀝니다."));
+  const pb=L.box("문자 값 바꾸기"); pb.hidden=true; pb.appendChild(h("p","note","막대 오른쪽 위의 숫자를 누르면 원하는 값을 직접 넣을 수 있어요."));
   const rb=L.box("그래프 읽기");
   const eb=L.box("예시 눌러 보기"), ec=h("div","chips"); ec.style.margin="0"; eb.appendChild(ec);
   [["포물선",["y=x^2-2x-3"]],["절댓값",["y=|x^2-4|"]],["원과 직선",["x^2+y^2=9","y=x+1"]],["삼각함수",["y=2sin(x)","y=cos(2x)"]],
@@ -68,10 +70,12 @@ build(L){
         if(has(a,"y")) throw new Error("x와 y가 함께 있으면 등호(=)나 부등호가 필요해요");
         r.kind="fn"; r.f=compile(a);
       }
-      r.vars=[...varsOf(a)].filter(v=>v!=="x"&&v!=="y");
+      r.vars=[...varsOf(a)].filter(v=>v!=="x"&&v!=="y"); r.trig=hasTrig(a);
     }catch(e){ r.kind=null; r.F.error(e.message); }
   }
+  const hasTrig=n=>!!n&&((n.t==="fn"&&(n.n==="sin"||n.n==="cos"||n.n==="tan"))||hasTrig(n.a)||hasTrig(n.b)||hasTrig(n.base));
   function refresh(){
+    pl.o.piX=rows.some(r=>r.kind&&r.trig);            /* 삼각함수가 있으면 x축 눈금을 π 로 */
     const vs=[...new Set(rows.filter(r=>r.kind).flatMap(r=>r.vars))].sort();
     if(vs.join()!==pkey){
       pkey=vs.join(); pb.hidden=!vs.length; pb.querySelectorAll(".sl").forEach(e=>e.remove());
@@ -79,17 +83,18 @@ build(L){
     }
     calc(); L.update();
   }
+  const ptH=(x,y)=>`(${ex(x)}, ${ex(y)})`;
   function calc(){
     pts=[]; const a=pl.xmin, b=pl.xmax, fns=rows.filter(r=>r.kind==="fn");
     const few=l=>l.length<=24?l:[];
     fns.forEach(r=>{
       const f=x=>r.f(x,0,P); r.info=[];
       const rt=few(rootsOf(f,a,b)); rt.forEach(x=>pts.push({x,y:0,c:r.ci,t:"x절편"}));
-      if(rt.length) r.info.push("x절편 "+rt.slice(0,6).map(x=>fmt(x)).join(", "));
-      const y0=f(0); if(isFinite(y0)){ pts.push({x:0,y:y0,c:r.ci,t:"y절편"}); r.info.push("y절편 "+fmt(y0)); }
+      if(rt.length) r.info.push("x절편 "+rt.slice(0,6).map(x=>ex(x)).join(", "));
+      const y0=f(0); if(isFinite(y0)){ pts.push({x:0,y:y0,c:r.ci,t:"y절편"}); r.info.push("y절편 "+ex(y0)); }
       const d=deriv(f), e=(b-a)*2e-3;
       few(rootsOf(d,a,b)).forEach(x=>{ const y=f(x); if(!isFinite(y)) return; const l=d(x-e), g=d(x+e);
-        const k=l>0&&g<0?"극대":l<0&&g>0?"극소":null; if(k){ pts.push({x,y,c:r.ci,t:k}); r.info.push(k+" "+pt(x,y)); } });
+        const k=l>0&&g<0?"극대":l<0&&g>0?"극소":null; if(k){ pts.push({x,y,c:r.ci,t:k}); r.info.push(k+" "+ptH(x,y)); } });
     });
     for(let i=0;i<fns.length;i++) for(let j=i+1;j<fns.length;j++){
       const f=x=>fns[i].f(x,0,P), g=x=>fns[j].f(x,0,P);
@@ -97,8 +102,8 @@ build(L){
     }
     const its=pts.filter(p=>p.c<0);
     rb.querySelectorAll(".kv,.note").forEach(e=>e.remove());
-    fns.forEach(r=>{ const w=h("div","kv",`<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--p${r.ci+1});margin-right:6px"></span>식</span><b>${r.info.slice(0,5).join(" · ")||"—"}</b>`); rb.appendChild(w); });
-    if(its.length) rb.appendChild(h("div","kv",`<span>교점</span><b>${its.slice(0,6).map(p=>pt(p.x,p.y)).join(" · ")}</b>`));
+    fns.forEach(r=>{ const w=h("div","kv",`<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--p${r.ci+1});margin-right:6px"></span>식</span><b class="mx">${r.info.slice(0,5).join(" · ")||"—"}</b>`); rb.appendChild(w); });
+    if(its.length) rb.appendChild(h("div","kv",`<span>교점</span><b class="mx">${its.slice(0,6).map(p=>ptH(p.x,p.y)).join(" · ")}</b>`));
     rb.appendChild(h("p","note",fns.length?"그래프 위의 점을 누르면 좌표가 보여요. 화면을 끌면 이동, 두 손가락이나 + − 로 확대·축소.":"함수(y = …)를 넣으면 x절편·극값·교점을 찾아 줍니다."));
   }
   function draw(){
@@ -123,49 +128,72 @@ build(L){
 
 /* ───────── 공통수학1 ───────── */
 lab({id:"synth",sub:["c1"],unit:"다항식",title:"조립제법",
-desc:"다항식을 x − k 로 나누는 과정을 한 단계씩 따라가 보세요. 나머지가 곧 f(k)라는 것도 그래프에서 확인할 수 있습니다.",
+desc:"다항식을 일차식으로 나누는 과정을 한 단계씩 따라가 보세요. 2x − 1 처럼 x의 계수가 1이 아닌 식으로 나눌 때 몫을 어떻게 고쳐야 하는지도 연습할 수 있습니다.",
 build(L){
-  let c=null, k=1, step=0; const found=new Set();
-  const pl=L.plot({h:320,view:[-3,6,-8,8],equal:false,onDraw(){ if(!c) return; const f=x=>c.reduce((s,v)=>s*x+v,0);
-    pl.fn(f,pl.c.p[0]); pl.vline(k,pl.c.p[1],{dash:[5,5],w:1.5}); pl.dot(k,f(k),pl.c.p[1],{label:`f(${fmt(k)}) = ${fmt(f(k))}`}); }});
-  const b1=L.box("나눌 식과 나누는 수");
-  const F=mathField(b1,{label:"f(x)",value:"x^3-6x^2+11x-6",prefix:"<i>f</i>(<i>x</i>) = ",
+  /* 나누는 식은 ax + d, 왼쪽에 적는 수는 k = −d/a. 계산은 분수 그대로 한다. */
+  let c=null, a=1, d=-1, k=[1,1], step=0; const found=new Set();
+  const fv=x=>c.reduce((s,v)=>s*x+Q.val(v),0);
+  const pl=L.plot({h:320,view:[-3,6,-8,8],equal:false,onDraw(){ if(!c) return; const kx=Q.val(k);
+    pl.fn(fv,pl.c.p[0]); pl.vline(kx,pl.c.p[1],{dash:[5,5],w:1.5}); pl.dot(kx,fv(kx),pl.c.p[1],{label:`f(${Q.str(k,false)}) = ${ex(fv(kx),false)}`}); }});
+  const b1=L.box("나눌 식과 나누는 식");
+  const F=mathField(b1,{label:"나눌 식 f(x)",value:"x^3-6x^2+11x-6",prefix:"<i>f</i>(<i>x</i>) = ",
     check:a=>{ if(a.t==="rel") return "등호 없이 x에 대한 다항식만 써 주세요"; const p=polyOf(a); if(!p) return "x에 대한 다항식만 쓸 수 있어요"; if(p.length<2) return "일차 이상의 식을 써 주세요"; if(p.length>8) return "7차 이하의 식만 쓸 수 있어요"; },
     onChange:()=>{ read(); step=0; found.clear(); L.update(); }});
-  const ks=stepper(b1,"<i>k</i> =",-9,9,1,v=>{ k=v; step=0; L.update(); });
-  b1.appendChild(h("span","hintline","← x − k 로 나눕니다"));
+  b1.appendChild(h("span","mf-l","나누는 식 (일차식)"));
+  const dv=h("p"); dv.style.cssText="margin:2px 0 8px;font-size:17px;font-weight:700"; dv.className="mx"; b1.appendChild(dv);
+  const setK=()=>{ k=Q.red([-d,a]); step=0; L.update(); };
+  stepper(b1,"<i>x</i>의 계수",1,9,1,v=>{ a=v; setK(); });
+  stepper(b1,"상수항",-9,9,-1,v=>{ d=v; setK(); });
+  const kn=h("p","note"); b1.appendChild(kn);
   const b2=L.box("조립제법"), tw=h("div","scroll"); tw.style.maxHeight="none"; b2.appendChild(tw);
   const br=h("div","row"); b2.appendChild(br);
   const bn=h("button","btn sm","다음 단계"), ba=h("button","btn sm plain","한 번에 보기"), b0=h("button","btn sm plain","처음부터");
   [bn,ba,b0].forEach(b=>{b.type="button";br.appendChild(b)});
-  const b3=L.box("결과"), oq=kv(b3,"몫"), or=kv(b3,"나머지"), ot=kv(b3,"알 수 있는 것");
-  const read=()=>{ c=F.ast?polyOf(F.ast).slice().reverse():null; };
+  const b3=L.box("결과"), oq=kv(b3,"몫"), oq2=kv(b3,"몫"), or=kv(b3,"나머지"), ot=kv(b3,"알 수 있는 것");
+  const why=h("p","note"); b3.appendChild(why);
+  const b4=L.box("그래프로 확인하기 (선택)");
+  toggle(b4,"f(x)의 그래프 보기",false,v=>{ L.showStage(v); L.update(); });
+  b4.appendChild(h("p","note","삼차·사차함수의 그래프를 아직 배우지 않았다면 꺼 둔 채로 연습해도 됩니다. 켜면 x = k 에서의 함숫값이 나머지와 같다는 것을 그림으로 볼 수 있어요."));
+  L.showStage(false);
+  const read=()=>{ c=F.ast?polyOf(F.ast).slice().reverse().map(v=>Q.of(v)):null; };
   const total=()=>c?2*c.length-1:0;
   bn.onclick=()=>{ if(step<total()){ step++; L.update(); } };
   ba.onclick=()=>{ step=total(); L.update(); };
   b0.onclick=()=>{ step=0; L.update(); };
   read();
+  const qs=v=>Q.str(v), par=v=>Q.val(v)<0?"("+qs(v)+")":qs(v);
   L.onUpdate=()=>{
-    if(!c){ tw.innerHTML=""; oq("—"); or("—"); ot("—"); return; }
-    const n=c.length, b=[c[0]], m=[null]; for(let i=1;i<n;i++){ m[i]=k*b[i-1]; b[i]=c[i]+m[i]; }
+    const div=polyHTML([a,d]), xk=`<i>x</i> ${Q.val(k)<0?"+":"−"} ${qs(Q.abs(k))}`, one=a===1;
+    dv.innerHTML=div;
+    const ro=a===3||a===6?"으로":"로";
+    kn.innerHTML=`왼쪽에 적는 수: ${qs(k)} &nbsp;(${div} = 0 이 되는 <i>x</i>의 값)`+(one?"":`<br><i>x</i>의 계수가 1이 아니므로, 끝난 뒤에 몫을 ${a}${ro} 한 번 더 나눠야 해요.`);
+    oq.el.firstChild.innerHTML=one?"몫":`조립제법으로 나온 몫<br><small>(${xk} 로 나눈 몫)</small>`;
+    oq2.el.hidden=one; oq2.el.firstChild.innerHTML=`${div} 로 나눈 몫<br><small>(위의 몫 ÷ ${a})</small>`;
+    if(!c){ tw.innerHTML=""; oq("—"); oq2("—"); or("—"); ot("—"); why.innerHTML=""; return; }
+    const n=c.length, b=[c[0]], m=[null]; for(let i=1;i<n;i++){ m[i]=Q.mul(k,b[i-1]); b[i]=Q.add(c[i],m[i]); }
     const showB=i=>step>=2*i+1, showM=i=>i>0&&step>=2*i, done=step>=total();
     const now=(kind,i)=>(kind==="b"?step===2*i+1:(i>0&&step===2*i))?" now":"";
-    tw.innerHTML=`<table class="syn"><tr><td class="k" rowspan="2">${fmt(k)}</td>${c.map(v=>`<td>${fmt(v)}</td>`).join("")}</tr>
-      <tr>${m.map((v,i)=>`<td class="${now("m",i).trim()}">${showM(i)?fmt(v):""}</td>`).join("")}</tr>
-      <tr class="sum"><td></td>${b.map((v,i)=>`<td class="${(i===n-1?"rem":"")+now("b",i)}">${showB(i)?fmt(v):""}</td>`).join("")}</tr></table>
-      <p class="note">${step===0?"‘다음 단계’를 눌러 시작하세요. 맨 앞 계수를 그대로 내려 적습니다.":done?"끝! 맨 오른쪽 수가 나머지, 그 앞의 수들이 몫의 계수입니다.":step%2?`아래 줄의 수 ${fmt(b[(step-1)/2])}에 k = ${fmt(k)}를 곱해 다음 칸 위에 적습니다.`:`위아래 두 수를 더합니다: ${fmt(c[step/2])} ${sgn(m[step/2])} = ${fmt(b[step/2])}`}</p>`;
+    const si=step/2, mi=(step-1)/2;
+    tw.innerHTML=`<table class="syn mx"><tr><td class="k" rowspan="2">${qs(k)}</td>${c.map(v=>`<td>${qs(v)}</td>`).join("")}</tr>
+      <tr>${m.map((v,i)=>`<td class="${now("m",i).trim()}">${showM(i)?qs(v):""}</td>`).join("")}</tr>
+      <tr class="sum"><td></td>${b.map((v,i)=>`<td class="${(i===n-1?"rem":"")+now("b",i)}">${showB(i)?qs(v):""}</td>`).join("")}</tr></table>
+      <p class="note">${step===0?"‘다음 단계’를 눌러 시작하세요. 맨 앞 계수를 그대로 내려 적습니다.":done?"끝! 맨 오른쪽 수가 나머지, 그 앞의 수들이 몫의 계수입니다."+(one?"":` 단, 이 몫은 ${xk} 로 나눈 몫이에요. 아래 ‘결과’를 확인하세요.`):step%2?`아래 줄의 수와 왼쪽의 수를 곱해 다음 칸 위에 적습니다: ${qs(b[mi])} × ${par(k)} = ${qs(m[mi+1])}`:`위아래 두 수를 더합니다: ${qs(c[si])} ${Q.val(m[si])<0?"−":"+"} ${qs(Q.abs(m[si]))} = ${qs(b[si])}`}</p>`;
     bn.disabled=done;
     if(done){
-      const R=b[n-1], q=b.slice(0,n-1);
-      oq(polyHTML(q)); or(fmt(R),true);
-      ot(R===0?`<i>f</i>(${fmt(k)}) = 0 → 인수정리: <i>f</i>(<i>x</i>) = (<i>x</i> ${sgn(-k)})(${polyHTML(q)})`:`나머지정리: <i>f</i>(${fmt(k)}) = ${fmt(R)}`);
-      if(R===0) found.add(k);
-    } else { oq("?"); or("?"); ot("단계를 끝까지 진행해 보세요"); }
+      const R=b[n-1], q=b.slice(0,n-1), q2=q.map(v=>Q.div(v,[a,1])), zero=Q.val(R)===0;
+      oq(polyHTML(q)); oq2(polyHTML(q2),true); or(qs(R),true);
+      const fk=`<i>f</i>(${qs(k)})`;
+      ot(zero?`${fk} = 0 → 인수정리: <i>f</i>(<i>x</i>) = (${div})(${polyHTML(q2)})`:`나머지정리: ${fk} = ${qs(R)}`);
+      why.innerHTML=one?"":`<i>f</i>(<i>x</i>) = (${xk})(${polyHTML(q)})${zero?"":` ${Q.val(R)<0?"−":"+"} ${qs(Q.abs(R))}`} 에서 ${xk} = ${frac(1,a)}(${div}) 이므로, 몫의 계수를 모두 ${a}${ro} 나누면 ${div} 로 나눈 몫이 됩니다. 나머지는 바뀌지 않아요.`;
+      if(zero) found.add(k.join("/"));
+    } else { oq("?"); oq2("?"); or("?"); ot("단계를 끝까지 진행해 보세요"); why.innerHTML=""; }
   };
+  const is=str=>c&&c.map(Q.val).join()===str&&step>=total();
   L.missions([
-    {t:"나머지가 0이 되는 k를 하나 찾아보세요. (인수 찾기)",ok:()=>found.size>=1},
-    {t:"같은 식에서 나머지가 0이 되는 k를 세 개 모두 찾아보세요.",ok:()=>found.size>=3},
-    {t:`식을 ${M("<i>x</i><sup>4</sup> − 1")} 로 바꾸고 ${M("<i>x</i> − 1")} 로 나눠 보세요. 빈 자리에는 0이 들어갑니다.`,ok:()=>c&&c.join()==="1,0,0,0,-1"&&k===1&&step>=total()}
+    {t:"나머지가 0이 되는 나누는 식을 하나 찾아보세요. (인수 찾기)",ok:()=>found.size>=1},
+    {t:"같은 식에서 나머지가 0이 되는 경우를 세 개 모두 찾아보세요.",ok:()=>found.size>=3},
+    {t:`식을 ${M("<i>x</i><sup>4</sup> − 1")} 로 바꾸고 ${M("<i>x</i> − 1")} 로 나눠 보세요. 빈 자리에는 0이 들어갑니다.`,ok:()=>is("1,0,0,0,-1")&&a===1&&d===-1},
+    {t:`식을 ${M("2<i>x</i><sup>3</sup> + <i>x</i><sup>2</sup> − 5<i>x</i> + 2")} 로 바꾸고 ${M("2<i>x</i> − 1")} 로 나눠 보세요. 조립제법으로 나온 몫과 진짜 몫이 어떻게 다른가요?`,ok:()=>is("2,1,-5,2")&&a===2&&d===-1}
   ]);
 }});
 
@@ -191,25 +219,26 @@ build(L){
   L.onUpdate=()=>{
     const {a,b,c}=s, D=b*b-4*a*c, p=-b/(2*a), q=c-b*b/(4*a);
     let x1=null,x2=null; if(D>=0){ const r=Math.sqrt(D); x1=(-b-r)/(2*a); x2=(-b+r)/(2*a); if(x1>x2)[x1,x2]=[x2,x1]; }
-    R={D,p,q,x1,x2};
+    const E=quadRoots(a,b,c), H1=E?E.lo[0]:fmt(x1), H2=E?E.hi[0]:fmt(x2);
+    R={D,p,q,x1,x2,t1:E?E.lo[1]:fmt(x1),t2:E?E.hi[1]:fmt(x2)};
     o1("<i>y</i> = "+polyHTML([a,b,c]));
     o2("<i>y</i> = "+(a===1?"":a===-1?"−":fmt(a))+sq("x",p)+tail(q));
     o3(pt(p,q));
-    o4(`${fmt(D)} ${D>0?"&gt; 0":D<0?"&lt; 0":"= 0"}`,true);
-    o5(D>0?`서로 다른 두 실근 <i>x</i> = ${fmt(x1)}, ${fmt(x2)}`:D===0?`중근 <i>x</i> = ${fmt(x1)}`:`서로 다른 두 허근 <i>x</i> = ${fmt(p)} ± ${(v=>Math.abs(v-1)<1e-12?"":fmt(v))(Math.sqrt(-D)/(2*Math.abs(a)))}<i>i</i>`);
+    o4(`${ex(D)} ${D>0?"&gt; 0":D<0?"&lt; 0":"= 0"}`,true);
+    o5(D>0?`서로 다른 두 실근 <i>x</i> = ${E&&E.pm?E.pm+` <small>(${fmt(x1)}, ${fmt(x2)})</small>`:H1+", "+H2}`:D===0?`중근 <i>x</i> = ${H1}`:`서로 다른 두 허근 <i>x</i> = ${E&&E.pm?E.pm:`${fmt(p)} ± ${(v=>Math.abs(v-1)<1e-12?"":fmt(v))(Math.sqrt(-D)/(2*Math.abs(a)))}<i>i</i>`}`);
     if(s.iq){
       let op=s.iq; if(a<0) op=op.replace(/[<>]/,ch=>ch==="<"?">":"<");
       const eq=op.length===2, gt=op[0]===">", le=eq?"≤":"&lt;";
       let t, kind;
-      if(D>0){ if(gt){ t=`<i>x</i> ${le} ${fmt(x1)} 또는 <i>x</i> ${eq?"≥":"&gt;"} ${fmt(x2)}`; kind="out"; } else { t=`${fmt(x1)} ${le} <i>x</i> ${le} ${fmt(x2)}`; kind="in"; } }
-      else if(D===0){ if(gt){ t=eq?"모든 실수":`<i>x</i> ≠ ${fmt(x1)} 인 모든 실수`; kind=eq?"all":"allbut"; } else { t=eq?`<i>x</i> = ${fmt(x1)}`:"해는 없다"; kind=eq?"point":"none"; } }
+      if(D>0){ if(gt){ t=`<i>x</i> ${le} ${H1} 또는 <i>x</i> ${eq?"≥":"&gt;"} ${H2}`; kind="out"; } else { t=`${H1} ${le} <i>x</i> ${le} ${H2}`; kind="in"; } }
+      else if(D===0){ if(gt){ t=eq?"모든 실수":`<i>x</i> ≠ ${H1} 인 모든 실수`; kind=eq?"all":"allbut"; } else { t=eq?`<i>x</i> = ${H1}`:"해는 없다"; kind=eq?"point":"none"; } }
       else { t=gt?"모든 실수":"해는 없다"; kind=gt?"all":"none"; }
       R.kind=kind; R.eq=eq; o6(t,true);
     } else { R.kind=null; o6("위에서 부등호를 골라 보세요"); }
     if(s.line){
       const B=b-s.m, C=c-s.n, D2=B*B-4*a*C; R.D2=D2; R.ix=[];
       if(D2>=0){ const r=Math.sqrt(D2); R.ix=D2===0?[-B/(2*a)]:[(-B-r)/(2*a),(-B+r)/(2*a)]; }
-      o7(polyHTML([a,B,C])+" = 0"); o8(`${fmt(D2)} ${D2>0?"&gt; 0":D2<0?"&lt; 0":"= 0"}`);
+      o7(polyHTML([a,B,C])+" = 0"); o8(`${ex(D2)} ${D2>0?"&gt; 0":D2<0?"&lt; 0":"= 0"}`);
       o9(D2>0?"서로 다른 두 점에서 만난다":D2===0?"한 점에서 만난다 (접한다)":"만나지 않는다",true);
     }
   };
@@ -225,7 +254,7 @@ build(L){
     pl.fn(f,C.p[0]);
     if(s.line){ pl.fn(x=>s.m*x+s.n,C.p[1]); R.ix.forEach(x=>pl.dot(x,f(x),C.p[1],{label:pt(x,f(x))})); }
     pl.dot(R.p,R.q,C.p[0],{label:"꼭짓점 "+pt(R.p,R.q),dy:R.q<0||s.a<0?18:-10});
-    if(R.x1!=null){ const open=R.kind&&!R.eq; pl.dot(R.x1,0,C.p[0],{open,label:fmt(R.x1),dx:-6,dy:-10}); if(R.D>0) pl.dot(R.x2,0,C.p[0],{open,label:fmt(R.x2),dy:-10}); }
+    if(R.x1!=null){ const open=R.kind&&!R.eq; pl.dot(R.x1,0,C.p[0],{open,label:R.t1,dx:-6,dy:-10}); if(R.D>0) pl.dot(R.x2,0,C.p[0],{open,label:R.t2,dy:-10}); }
   }
   L.missions([
     {t:"판별식 D가 0이 되게 만들어 보세요. 그래프가 x축에 어떻게 닿나요?",ok:()=>R.D===0},
@@ -385,7 +414,7 @@ build(L){
 }});
 
 lab({id:"circle",sub:["c2"],unit:"도형의 방정식",title:"원과 직선의 위치 관계",
-desc:"원의 중심을 끌고 직선을 움직여 보세요. 중심과 직선 사이의 거리 d와 반지름 r을 비교하면 위치 관계가 정해집니다.",
+desc:"원의 중심을 끌고 직선을 움직여 보세요. 중심과 직선 사이의 거리 d와 반지름 r을 비교하면 위치 관계가 정해집니다. 거리는 손으로 푼 답과 비교하기 쉽게 근호(√) 모양 그대로 보여 줍니다.",
 build(L){
   const s={a:0,b:0,r:3,m:1,n:2}; let R={};
   const pl=L.plot({h:420,view:[-8,8,-6,6],onDraw:draw,aria:"원과 직선"});
@@ -398,23 +427,36 @@ build(L){
   const b3=L.box("읽어 보기"), o1=kv(b3,"원"), o2=kv(b3,"직선"), o3=kv(b3,"중심과 직선 사이의 거리 d"), o4=kv(b3,"d와 r 비교"), o5=kv(b3,"위치 관계"), o6=kv(b3,"현의 길이");
   L.onUpdate=()=>{
     const {a,b,r,m,n}=s, den=Math.sqrt(m*m+1), d=Math.abs(m*a-b+n)/den;
-    const st=Math.abs(d-r)<.03?0:d<r?-1:1; R={d,st};
-    o1(`${sq("x",a)} + ${sq("y",b)} = ${fmt(r*r)}`); o2("<i>y</i> = "+polyHTML([m,n]));
-    o3(`${frac(`|${fmt(m)}×${a<0?"("+fmt(a)+")":fmt(a)} − ${b<0?"("+fmt(b)+")":fmt(b)} ${sgn(n)}|`,`<span class="rt"><span>√</span><span class="rb">${fmt(m)}<sup>2</sup> + 1</span></span>`)} ≈ ${fmt(d)}`);
-    o4(`<i>d</i> ${st<0?"&lt;":st>0?"&gt;":"="} <i>r</i> (${fmt(d,2)} / ${fmt(r)})`,true);
-    o5(st<0?"서로 다른 두 점에서 만난다":st>0?"만나지 않는다":"한 점에서 만난다 (접한다)",true);
-    o6(st<0?`2<span class="rt"><span>√</span><span class="rb"><i>r</i><sup>2</sup> − <i>d</i><sup>2</sup></span></span> ≈ ${fmt(2*Math.sqrt(r*r-d*d))}`:st===0?"0 (접점 하나)":"—");
+    const st=Math.abs(d-r)<1e-5?0:d<r?-1:1, near=st!==0&&Math.abs(d-r)<.06;
+    /* d와 현의 길이를 근호 모양 그대로: d = N/√(m²+1), 현 = 2√(r² − d²) */
+    let dH=ex(d), dT=ex(d,false), cH=st<0?ex(2*Math.sqrt(r*r-d*d)):"";
+    const qN=Q.of(Math.abs(m*a-b+n)), qm=Q.of(m), qr=Q.of(r);
+    if(Q.ok(qN)&&Q.ok(qm)&&Q.ok(qr)&&st!==0){
+      const K=qm[0]*qm[0]+qm[1]*qm[1], [ks,km]=sqfree(K);                 /* √(m²+1) = ks√km / qm[1] */
+      dH=surd(0,qN[0]*qm[1],km,qN[1]*ks*km); dT=surd(0,qN[0]*qm[1],km,qN[1]*ks*km,false);
+      if(st<0){ const d2=Q.red([qN[0]*qN[0]*qm[1]*qm[1],qN[1]*qN[1]*K]), h2=Q.add(Q.mul(qr,qr),Q.neg(d2));
+        if(Q.ok(h2)&&h2[0]>0&&h2[0]*h2[1]<1e12){ const [hs,hm,hd]=rootOfRat(h2[0],h2[1]); cH=surd(0,2*hs,hm,hd); } }
+    } else if(st===0){ dH=ex(r); dT=ex(r,false); }
+    const ap=(v,H)=>H.includes("√")?` <small>(≈ ${fmt(v)})</small>`:"";
+    R={d,st,dT};
+    o1(`${sq("x",a)} + ${sq("y",b)} = ${ex(r*r)}`); o2("<i>y</i> = "+polyHTML([m,n]));
+    o3(`${frac(`|${ex(m)}×${a<0?"("+ex(a)+")":ex(a)} − ${b<0?"("+ex(b)+")":ex(b)} ${sgnx(n)}|`,rtH(`${m<0?"("+ex(m)+")":ex(m)}<sup>2</sup> + 1`))} = ${dH}${ap(d,dH)}`);
+    o4(`<i>d</i> ${st<0?"&lt;":st>0?"&gt;":"="} <i>r</i> &nbsp;(<i>d</i> = ${dH}, <i>r</i> = ${ex(r)})`,true);
+    let hint=""; if(near){ const base=b-m*a, c1=base+r*den, c2=base-r*den, nt=Math.abs(n-c1)<Math.abs(n-c2)?c1:c2, e=exParts(nt);
+      hint=`<br><small>거의 접해요. 정확히 접하게 하려면 n의 숫자를 눌러 직접 넣어 보세요: <i>n</i> = ${e?ex(nt):fmt(nt,6)}</small>`; }
+    o5((st<0?"서로 다른 두 점에서 만난다":st>0?"만나지 않는다":"한 점에서 만난다 (접한다)")+hint,true);
+    o6(st<0?`2${rtH("<i>r</i><sup>2</sup> − <i>d</i><sup>2</sup>")} = ${cH}${ap(2*Math.sqrt(r*r-d*d),cH)}`:st===0?"0 (접점 하나)":"—");
     const t=-(m*a-b+n)/(m*m+1); R.fx=a+m*t; R.fy=b-t;
     R.ix=[]; if(st<=0){ const hh=Math.sqrt(Math.max(0,r*r-d*d)), ux=1/den, uy=m/den; R.ix=st===0?[[R.fx,R.fy]]:[[R.fx-hh*ux,R.fy-hh*uy],[R.fx+hh*ux,R.fy+hh*uy]]; }
   };
   function draw(){ const C=pl.c;
     pl.circle(s.a,s.b,s.r,C.p[0],{fill:.07}); pl.fn(x=>s.m*x+s.n,C.p[1]);
-    pl.seg(s.a,s.b,R.fx,R.fy,C.p[2],{dash:[5,4],w:2}); pl.text((s.a+R.fx)/2,(s.b+R.fy)/2,"d = "+fmt(R.d,2),C.p[2],8,-6);
+    pl.seg(s.a,s.b,R.fx,R.fy,C.p[2],{dash:[5,4],w:2}); pl.text((s.a+R.fx)/2,(s.b+R.fy)/2,"d = "+R.dT,C.p[2],8,-6);
     R.ix.forEach(([x,y])=>pl.dot(x,y,C.p[1],{label:pt(x,y)}));
   }
   L.missions([
     {t:"직선이 원에 접하게 만들어 보세요. 이때 d와 r은 어떤 관계인가요?",ok:()=>R.st===0},
-    {t:"현의 길이가 지름과 같아지게 해 보세요. 직선이 어디를 지나야 할까요?",ok:()=>R.d<.03},
+    {t:"현의 길이가 지름과 같아지게 해 보세요. 직선이 어디를 지나야 할까요?",ok:()=>R.d<1e-5},
     {t:"기울기가 0인 직선으로 원에 접하게 해 보세요.",ok:()=>R.st===0&&s.m===0}
   ]);
 }});
