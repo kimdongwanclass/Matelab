@@ -3,7 +3,7 @@
 const LABS=[]; const lab=d=>LABS.push(d);
 const SUBS=[["c1","공통수학1"],["c2","공통수학2"],["al","대수"],["ca","미적분Ⅰ"],["ps","확률과 통계"]];
 /* 좌표는 분수·근호·π 모양 그대로 (알아볼 수 없으면 소수) */
-const pt=(x,y,d=2)=>`(${ex(x,false,d)}, ${ex(y,false,d)})`;
+const pt=(x,y,d=2)=>{ const t=`(${ex(x,false,d)}, ${ex(y,false,d)})`; return t.length>17?`(${fmt(x,d)}, ${fmt(y,d)})`:t; };   /* 너무 길면 그래프 위에서는 소수로 */
 const M=s=>`<span class="mx">${s}</span>`;
 /* (x − p)² 꼴 */
 const sq=(v,p)=>Math.abs(p)<1e-12?`<i>${v}</i><sup>2</sup>`:`(<i>${v}</i> ${sgnx(-p)})<sup>2</sup>`;

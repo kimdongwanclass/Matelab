@@ -4,7 +4,10 @@
 
 /* `…` 안의 식을 교과서 모양으로: 문자는 기울이고, ^2 는 위첨자, - 는 − */
 const fm=s=>s.replace(/[a-zA-Zα]/g,c=>`<i>${c}</i>`).replace(/\^(-?\d+)/g,"<sup>$1</sup>").replace(/([^(=,\s])-/g,"$1 − ").replace(/-/g,"−").replace(/\+/g," + ").replace(/=/g," = ").replace(/\*/g,"×");
-const T=s=>s.replace(/`([^`]+)`/g,(_,m)=>M(fm(m)));
+const T=s=>s.replace(/`([^`]+)`/g,(_,m)=>`<span class="mx nb">${fm(m)}</span>`);
+/* 식 한 덩어리는 줄 중간에서 끊기지 않게 (휴대폰 화면) */
+const nb=s=>`<span class="nb">${s}</span>`;
+const PH=(...a)=>nb(polyHTML(...a));
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const rnz=(a,b)=>{ let v=0; while(!v) v=ri(a,b); return v; };
 const pick=a=>a[ri(0,a.length-1)];
@@ -19,7 +22,7 @@ const linP=p=>p===0?"<i>x</i>":`(${lin(p)})`;
 const par=v=>v<0?`(${fmt(v)})`:fmt(v);
 const pv=(c,x)=>c.reduce((s,v)=>s*x+v,0);                              /* 계수(높은 차수부터)로 함숫값 */
 const pmul=(a,b)=>{ const r=new Array(a.length+b.length-1).fill(0); a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y)); return r; };
-const fx=c=>`<i>f</i>(<i>x</i>) = ${polyHTML(c)}`;
+const fx=c=>`<i>f</i>(<i>x</i>) = ${PH(c)}`;
 /* f(k) 를 숫자를 넣은 식으로 풀어 쓰기 */
 function subst(c,k,ks){ const n=c.length-1; ks=ks||par(k);
   return c.map((v,i)=>{ const p=n-i; if(!v) return null; const a=Math.abs(v), t=p===0?fmt(a):(a===1?"":fmt(a)+"×")+ks+(p>1?`<sup>${p}</sup>`:""); return [v<0,t]; })
@@ -49,13 +52,14 @@ function noteLab(def){
       cw.appendChild(b);
     });
     /* ── 대표 유형 ── */
-    const lb=h("section","box"), lc=h("div","chips"); lb.appendChild(h("h3",null,"유형 고르기")); lc.style.margin="0"; lb.appendChild(lc); pw.appendChild(lb);
+    const lb=h("section","box"), lc=h("div","chips nt-chips"); lb.appendChild(h("h3",null,"유형 고르기")); lc.style.margin="0"; lb.appendChild(lc); pw.appendChild(lb);
     const qb=h("section","box nt-q"); pw.appendChild(qb);
     const score=def.types.map(()=>0); let cur=0, P=null, fields=[], tries=0;
     const chips=def.types.map((t,i)=>{ const b=h("button","chip"); b.type="button"; b.onclick=()=>open(i); lc.appendChild(b); return b; });
     const paint=()=>chips.forEach((b,i)=>{ b.innerHTML=`${i+1}. ${def.types[i].t}${score[i]?` <b class="nt-n">✓${score[i]}</b>`:""}`; b.setAttribute("aria-pressed",String(i===cur)); });
     function open(i){
       Keypad.close(); cur=i; tries=0; const ty=def.types[i]; P=ty.make(); paint();
+      if(lc.scrollWidth>lc.clientWidth) lc.scrollTo({left:chips[i].offsetLeft-lc.offsetLeft-12,behavior:"smooth"});
       qb.innerHTML=`<h3>유형 ${i+1}. ${ty.t}</h3><p class="nt-tip">${T(ty.tip)}</p><div class="nt-prob mx">${P.q}</div>`;
       const fw=h("div","nt-f"); qb.appendChild(fw);
       fields=P.a.map(a=>{ const F=mathField(fw,{label:a.l,placeholder:"답 입력",aria:a.l.replace(/<[^>]+>/g,"")+" 답",
@@ -75,6 +79,7 @@ function noteLab(def){
       };
       bs.onclick=()=>{ sol.hidden=!sol.hidden; bs.textContent=sol.hidden?"풀이 보기":"풀이 접기"; done=true; };
       bn.onclick=()=>open(cur);
+      if(cur<def.types.length-1){ const nx=h("button","btn sm plain","다음 유형 →"); nx.type="button"; nx.onclick=()=>{ open(cur+1); qb.scrollIntoView({block:"start",behavior:"smooth"}); }; row.appendChild(nx); }
       if(ty.link){ const a=h("button","btn sm plain",ty.link[1]); a.type="button"; a.onclick=()=>{ location.hash=ty.link[0]; }; row.appendChild(a); }
     }
     function right(F){
@@ -128,10 +133,10 @@ types:[
   {t:"항등식의 미정계수",tip:"괄호가 0이 되는 수를 넣으면 문자가 하나씩 정해집니다 (수치대입법). 남은 것은 최고차항의 계수를 비교하세요.",
    make(){ const p=ri(-2,3); let q=p; while(q===p) q=ri(-2,3); const a=rnz(-3,3), b=rnz(-4,4), c=ri(-5,5);
      const R=[a,-a*(p+q)+b,a*p*q-b*q+c], am=`<i>a</i>${linP(p)}${linP(q)}`, bm=`<i>b</i>${linP(q)}`;
-     return {q:`등식 &nbsp;${am} + ${bm} + <i>c</i> = ${polyHTML(R)}&nbsp; 가 <i>x</i>에 대한 항등식일 때, 상수 <i>a</i>, <i>b</i>, <i>c</i>의 값을 구하시오.`,
+     return {q:`등식 &nbsp;${nb(`${am} + ${bm} + <i>c</i>`)} = ${PH(R)}&nbsp; 가 <i>x</i>에 대한 항등식일 때, 상수 <i>a</i>, <i>b</i>, <i>c</i>의 값을 구하시오.`,
        a:[{l:"<i>a</i> =",v:a},{l:"<i>b</i> =",v:b},{l:"<i>c</i> =",v:c}],
        s:[`<i>x</i> = ${fmt(q)} ${eul(q)} 넣으면 앞의 두 항이 0이 되어 &nbsp;<i>c</i> = ${subst(R,q)} = <b>${fmt(c)}</b>`,
-          `<i>x</i> = ${fmt(p)} ${eul(p)} 넣으면 첫 항이 0이 되어 &nbsp;${fmt(p-q)}<i>b</i> + <i>c</i> = ${fmt(pv(R,p))} 이므로 &nbsp;<i>b</i> = <b>${fmt(b)}</b>`,
+          `<i>x</i> = ${fmt(p)} ${eul(p)} 넣으면 첫 항이 0이 되어 &nbsp;${p-q===1?"":p-q===-1?"−":fmt(p-q)}<i>b</i> + <i>c</i> = ${fmt(pv(R,p))} 이므로 &nbsp;<i>b</i> = <b>${fmt(b)}</b>`,
           `양변의 <i>x</i><sup>2</sup>의 계수를 비교하면 &nbsp;<i>a</i> = <b>${fmt(a)}</b>`]}; }},
   {t:"나머지정리로 나머지 구하기",tip:"직접 나누지 말고, 나누는 식이 0이 되는 수를 `f(x)`에 넣으세요.",
    make(){ const c=[pick([1,1,2]),ri(-4,4),ri(-5,5),ri(-6,6)], k=rnz(-3,3), r=pv(c,k);
@@ -141,9 +146,9 @@ types:[
   {t:"계수가 1이 아닌 일차식으로 나눈 나머지",tip:"`2x-1` 로 나눌 때도 똑같습니다. `2x-1=0` 이 되는 수를 넣으세요. 답은 분수로 써도 됩니다 (키패드의 ‘분수’).",
    make(){ const a=pick([2,2,3]), b=pick(a===2?[1,-1,3,-3]:[1,-1,2,-2]), c=[a*pick([1,2]),ri(-3,3)*a,ri(-4,4),ri(-5,5)], k=[b,a], kv=b/a;
      const ks=`(${Q.str(k)})`, r=Q.of(pv(c,kv));
-     return {q:`다항식 &nbsp;${fx(c)}&nbsp; ${eul(polyTail(c))} ${polyHTML([a,-b])} ${ro(b)} 나누었을 때의 나머지를 구하시오.`,
+     return {q:`다항식 &nbsp;${fx(c)}&nbsp; ${eul(polyTail(c))} ${PH([a,-b])} ${ro(b)} 나누었을 때의 나머지를 구하시오.`,
        a:[{l:"나머지 =",v:pv(c,kv)}],
-       s:[`${polyHTML([a,-b])} = 0 이 되는 수는 <i>x</i> = ${Q.str(k)} 입니다.`,
+       s:[`${PH([a,-b])} = 0 이 되는 수는 <i>x</i> = ${Q.str(k)} 입니다.`,
           `나머지정리에 의하여 나머지는 &nbsp;<i>f</i>${ks} = ${subst(c,kv,ks)} = <b>${Q.str(Q.red(r))}</b>`,
           `<i>x</i>의 계수가 1이 아니어도 <b>나머지는 그대로</b>입니다. (바뀌는 것은 몫뿐이에요.)`]}; }},
   {t:"이차식으로 나눈 나머지",tip:"이차식으로 나눈 나머지는 `ax+b` 로 놓습니다. 주어진 두 나머지는 `f(α)` 의 값이라는 뜻이에요.",
@@ -154,7 +159,7 @@ types:[
        s:[`나머지정리에 의하여 &nbsp;<i>f</i>(${fmt(p)}) = ${fmt(r1)}, &nbsp;<i>f</i>(${fmt(q)}) = ${fmt(r2)}`,
           `이차식으로 나눈 나머지를 <i>ax</i> + <i>b</i> 로 놓으면 &nbsp;<i>f</i>(<i>x</i>) = ${linP(p)}${linP(q)}<i>Q</i>(<i>x</i>) + <i>ax</i> + <i>b</i>`,
           `<i>x</i> = ${fmt(p)}, <i>x</i> = ${fmt(q)} ${eul(q)} 넣으면 &nbsp;${ab(p)} = ${fmt(r1)}, &nbsp;${ab(q)} = ${fmt(r2)}`,
-          `두 식을 연립하면 <i>a</i> = ${fmt(a)}, <i>b</i> = ${fmt(b)} 이므로 나머지는 &nbsp;<b>${polyHTML([a,b])}</b>`]}; }},
+          `두 식을 연립하면 <i>a</i> = ${fmt(a)}, <i>b</i> = ${fmt(b)} 이므로 나머지는 &nbsp;<b>${PH([a,b])}</b>`]}; }},
   {t:"인수정리로 미정계수 구하기",tip:"‘나누어떨어진다’ = 나머지가 0 = `f(α)=0`. 식을 두 개 세워서 연립하세요.",
    make(){ let p,q; do{ p=rnz(-3,3); q=rnz(-3,3); }while(Math.abs(p)===Math.abs(q)); const r=ri(-3,3);
      const a=-(p+q+r), B=p*q+q*r+r*p, b=-p*q*r;
@@ -167,24 +172,24 @@ types:[
           `두 식을 연립하면 &nbsp;<i>a</i> = <b>${fmt(a)}</b>, <i>b</i> = <b>${fmt(b)}</b>`]}; }},
   {t:"조립제법으로 몫과 나머지 구하기",tip:"계수만 차례로 쓰고, 곱해서 올리고 더해서 내립니다. 몫은 `x^2+3x-1` 처럼 식으로 써 주세요.",link:["synth","조립제법 도구 열기"],
    make(){ const qq=[pick([1,1,2,3]),ri(-4,4),ri(-5,5)], k=rnz(-3,3), R=ri(-6,6), c=pmul([1,-k],qq); c[3]+=R; const S=synTable(c,[k,1]);
-     return {q:`조립제법을 이용하여 다항식 &nbsp;${polyHTML(c)}&nbsp; ${eul(polyTail(c))} ${linRo(k)} 나누었을 때의 몫과 나머지를 구하시오.`,
+     return {q:`조립제법을 이용하여 다항식 &nbsp;${PH(c)}&nbsp; ${eul(polyTail(c))} ${linRo(k)} 나누었을 때의 몫과 나머지를 구하시오.`,
        a:[{l:"몫 =",v:qq,poly:true},{l:"나머지 =",v:R}],
        s:[`왼쪽에 쓸 수는 ${fmt(k)} 입니다 (${lin(k)} = 0 이 되는 수). 조립제법을 하면${c.includes(0)?" 없는 차수의 자리에는 0을 씁니다.":""}${S.html}`,
-          `맨 오른쪽 수가 나머지, 그 앞의 수들이 몫의 계수이므로 &nbsp;몫: <b>${polyHTML(qq)}</b>, 나머지: <b>${fmt(R)}</b>`]}; }},
+          `맨 오른쪽 수가 나머지, 그 앞의 수들이 몫의 계수이므로 &nbsp;몫: <b>${PH(qq)}</b>, 나머지: <b>${fmt(R)}</b>`]}; }},
   {t:"계수가 1이 아닌 일차식으로 나누는 조립제법",tip:"`2x-1` 로 나눌 때는 왼쪽에 "+M(frac(1,2))+" 을 쓰고 조립제법을 한 뒤, 나온 몫을 2로 한 번 더 나눕니다. 나머지는 그대로!",link:["synth","조립제법 도구 열기"],
    make(){ const a=pick([2,2,3]), b=pick(a===2?[1,-1,3,-3]:[1,-1,2,-2]), qq=[pick([1,1,2]),ri(-3,3),ri(-4,4)], R=ri(-5,5), c=pmul([a,-b],qq); c[3]+=R;
-     const k=[b,a], S=synTable(c,k), q1=S.b.slice(0,3), dv=polyHTML([a,-b]), xk=`<i>x</i> ${b<0?"+":"−"} ${Q.str(Q.abs(k))}`;
-     return {q:`조립제법을 이용하여 다항식 &nbsp;${polyHTML(c)}&nbsp; ${eul(polyTail(c))} ${dv} ${ro(b)} 나누었을 때의 몫과 나머지를 구하시오.`,
+     const k=[b,a], S=synTable(c,k), q1=S.b.slice(0,3), dv=PH([a,-b]), xk=`<i>x</i> ${b<0?"+":"−"} ${Q.str(Q.abs(k))}`;
+     return {q:`조립제법을 이용하여 다항식 &nbsp;${PH(c)}&nbsp; ${eul(polyTail(c))} ${dv} ${ro(b)} 나누었을 때의 몫과 나머지를 구하시오.`,
        a:[{l:"몫 =",v:qq,poly:true},{l:"나머지 =",v:R}],
        s:[`왼쪽에 쓸 수는 ${Q.str(k)} 입니다 (${dv} = 0 이 되는 수). 조립제법을 하면${S.html}`,
-          `여기서 나온 식 ${polyHTML(q1)} ${eun(polyTail(q1.map(Q.val)))} ${xk} ${ro(b)} 나눈 몫입니다.`,
-          `${xk} = ${frac(1,a)}(${dv}) 이므로, ${dv} ${ro(b)} 나눈 몫은 위의 몫을 ${a}${ro(a)} 나눈 &nbsp;<b>${polyHTML(qq)}</b>`,
+          `여기서 나온 식 ${PH(q1)} ${eun(polyTail(q1.map(Q.val)))} ${xk} ${ro(b)} 나눈 몫입니다.`,
+          `${xk} = ${frac(1,a)}(${dv}) 이므로, ${dv} ${ro(b)} 나눈 몫은 위의 몫을 ${a}${ro(a)} 나눈 &nbsp;<b>${PH(qq)}</b>`,
           `나머지는 바뀌지 않으므로 &nbsp;<b>${fmt(R)}</b>`]}; }},
   {t:"x − k 에 대한 식으로 고쳐 쓰기",tip:"조립제법을 같은 수로 계속 반복하면, 나오는 나머지들이 차례로 `d`, `c`, `b` 가 됩니다.",
    make(){ const a=pick([1,1,2]), b=ri(-4,4), c=ri(-4,4), d=ri(-5,5), k=pick([1,-1,2]);
      const f=[a,-3*a*k+b,3*a*k*k-2*b*k+c,-a*k*k*k+b*k*k-c*k+d], t=linP(k);
      const S1=synTable(f,[k,1]), S2=synTable(S1.b.slice(0,3),[k,1]), S3=synTable(S2.b.slice(0,2),[k,1]);
-     return {q:`모든 실수 <i>x</i>에 대하여 등식 &nbsp;${polyHTML(f)} = <i>a</i>${t}<sup>3</sup> + <i>b</i>${t}<sup>2</sup> + <i>c</i>${t} + <i>d</i>&nbsp; 가 성립할 때, 상수 <i>a</i>, <i>b</i>, <i>c</i>, <i>d</i>의 값을 구하시오.`,
+     return {q:`모든 실수 <i>x</i>에 대하여 등식 &nbsp;${PH(f)} ${nb(`= <i>a</i>${t}<sup>3</sup> + <i>b</i>${t}<sup>2</sup> + <i>c</i>${t} + <i>d</i>`)}&nbsp; 가 성립할 때, 상수 <i>a</i>, <i>b</i>, <i>c</i>, <i>d</i>의 값을 구하시오.`,
        a:[{l:"<i>a</i> =",v:a},{l:"<i>b</i> =",v:b},{l:"<i>c</i> =",v:c},{l:"<i>d</i> =",v:d}],
        s:[`좌변을 ${linRo(k)} 나눈 나머지가 <i>d</i> 입니다. ${S1.html}→ <i>d</i> = <b>${fmt(d)}</b>`,
           `위의 몫을 다시 ${linRo(k)} 나눈 나머지가 <i>c</i> 입니다. ${S2.html}→ <i>c</i> = <b>${fmt(c)}</b>`,
