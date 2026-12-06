@@ -258,3 +258,10 @@ sup,sub{font-size:.72em;line-height:0}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:2.2s;animation-timing-function:step-end}.tile,.hero{transition:none}}
 footer{border-top:1px solid var(--line);padding-block:18px 14px;font-size:12.5px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 footer a{color:var(--mute)}
+
+/* 조절 막대: 숫자를 눌러 직접 입력 (2026-12) */
+.sl output.edit{cursor:text;border-bottom:1px dashed var(--mute);padding:0 2px;min-width:2.2em;text-align:right}
+.sl output.edit:hover,.sl output.edit:focus-visible{border-bottom-color:var(--accent)}
+.sl .sl-in{justify-self:end;width:92px;height:32px;text-align:right;padding:0 8px;border:1px solid var(--accent);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;font-weight:700;font-variant-numeric:tabular-nums}
+.kv small{font-weight:500;color:var(--mute)}
+.syn td .fr{font-size:.86em}

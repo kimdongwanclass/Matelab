@@ -13,6 +13,28 @@ function fmt(v,d=3){
 const sgn=(v,d=3)=>(v<0?"− ":"+ ")+fmt(Math.abs(v),d);
 const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a};
 const frac=(n,d)=>`<span class="fr"><span class="nu">${n}</span><span class="de">${d}</span></span>`;
+/* 값이 분수·근호 꼴로 떨어지면 그 모양으로 (아니면 null) — 학생이 답과 비교하기 쉽게 소수 대신 원래 꼴로 보여 준다.
+   o.text: 그래프 위 글자용(태그 없이 "3√2/2") · o.noRoot: 분수만 · maxD/maxD2: 분모 한계(값/값의 제곱) · tol: 허용 오차 */
+function ratOf(v,maxD=60,tol=1e-9){
+  for(let d=1;d<=maxD;d++){ const n=Math.round(v*d); if(Math.abs(v-n/d)<tol*Math.max(1,Math.abs(v))) return [n,d]; }
+  return null;
+}
+const rootHTML=s=>`<span class="rt"><span>√</span><span class="rb">${s}</span></span>`;
+function exact(v,o={}){
+  if(typeof v!=="number"||!isFinite(v)) return null;
+  const neg=v<0?"−":"", a=Math.abs(v), F=(n,d)=>o.text?n+"/"+d:frac(n,d);
+  let r=ratOf(a,o.maxD||60,o.tol);
+  if(r){ const [n,d]=r; return n===0?"0":neg+(d===1?n:F(n,d)); }
+  if(o.noRoot) return null;
+  r=ratOf(a*a,o.maxD2||400,o.tol); if(!r) return null;
+  let [n,d]=r, rad=n*d, out=1;
+  for(let k=2;k*k<=rad;k++) while(rad%(k*k)===0){ rad/=k*k; out*=k; }
+  const g=gcd(out,d); out/=g; d/=g;
+  if(rad>(o.maxRad||200)||d>(o.maxDen||60)) return null;
+  const top=(out===1?"":out)+(o.text?"√"+rad:rootHTML(rad));
+  return neg+(d===1?top:F(top,d));
+}
+const ex=(v,d=3,o)=>{ const e=exact(v,o); return e==null?fmt(v,d):e; };
 /* π의 배수(π/12 단위)면 분수꼴로 */
 function piFmt(v,html){
   const n=Math.round(v/(Math.PI/12));
@@ -23,12 +45,12 @@ function piFmt(v,html){
   return b===1?s+top:(html?s+frac(top,b):s+top+"/"+b);
 }
 /* 다항식 계수(높은 차수부터) → 보기 좋은 식 */
-function polyHTML(c,v="x"){
+function polyHTML(c,v="x",F=fmt){
   const out=[], n=c.length-1;
   c.forEach((k,i)=>{
     const p=n-i; if(Math.abs(k)<1e-12) return;
     const a=Math.abs(k);
-    const term=((p===0||Math.abs(a-1)>1e-12)?fmt(a):"")+(p>0?`<i>${v}</i>`+(p>1?`<sup>${p}</sup>`:""):"");
+    const term=((p===0||Math.abs(a-1)>1e-12)?F(a):"")+(p>0?`<i>${v}</i>`+(p>1?`<sup>${p}</sup>`:""):"");
     out.push((k<0?(out.length?" − ":"−"):(out.length?" + ":""))+term);
   });
   return out.join("")||"0";
@@ -213,6 +235,24 @@ function slider(host,o){
   const inp=w.querySelector("input"), out=w.querySelector("output"), [bm,bp]=w.querySelectorAll("button");
   const S={ get v(){return +inp.value}, set(v,quiet){ inp.value=v; out.innerHTML=f(+inp.value); if(!quiet&&o.on) o.on(+inp.value); }, el:w };
   inp.addEventListener("input",()=>{ out.innerHTML=f(+inp.value); o.on&&o.on(+inp.value); });
+  /* 숫자를 눌러 직접 입력 (값을 그대로 보여 주는 막대만 — π 단위처럼 바꿔 보여 주는 막대는 제외) */
+  if(!o.fmt){
+    out.classList.add("edit"); out.tabIndex=0; out.setAttribute("role","button"); out.title="눌러서 숫자를 직접 입력";
+    out.setAttribute("aria-label",(o.plain||"값")+" 직접 입력");
+    const edit=()=>{
+      if(w.querySelector(".sl-in")) return;
+      const e=h("input","sl-in"); e.type="number"; e.min=o.min; e.max=o.max; e.step=o.step; e.value=S.v; e.inputMode="decimal";
+      e.setAttribute("aria-label",(o.plain||"값")+" ("+o.min+" ~ "+o.max+")");
+      out.hidden=true; out.after(e); e.focus(); e.select();
+      let done=false;
+      const end=ok=>{ if(done) return; done=true; const v=parseFloat(e.value); e.remove(); out.hidden=false;
+        if(ok&&isFinite(v)){ if(v<o.min||v>o.max) toast(o.min+"부터 "+o.max+"까지 넣을 수 있어요"); S.set(Math.max(o.min,Math.min(o.max,v))); } };
+      e.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); end(true); out.focus(); } else if(ev.key==="Escape"){ end(false); out.focus(); } });
+      e.addEventListener("blur",()=>end(true));
+    };
+    out.addEventListener("click",edit);
+    out.addEventListener("keydown",ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); edit(); } });
+  }
   bm.onclick=()=>S.set(Math.max(o.min,+(S.v-o.step).toFixed(6)));
   bp.onclick=()=>S.set(Math.min(o.max,+(S.v+o.step).toFixed(6)));
   S.set(o.value,true); return S;
@@ -235,7 +275,7 @@ function kv(host,label){
 function stepper(host,label,min,max,value,on){
   const w=h("span","stp",`<span class="mx">${label}</span><button type="button" aria-label="${label} 줄이기">−</button><b></b><button type="button" aria-label="${label} 늘리기">+</button>`); host.appendChild(w);
   const b=w.querySelector("b"), [m,p]=w.querySelectorAll("button");
-  const S={ v:value, set(v,quiet){ S.v=Math.max(min,Math.min(max,v)); b.textContent=S.v; if(!quiet) on(S.v); } };
+  const S={ el:w, v:value, set(v,quiet){ S.v=Math.max(min,Math.min(max,v)); b.textContent=S.v; if(!quiet) on(S.v); } };
   m.onclick=()=>S.set(S.v-1); p.onclick=()=>S.set(S.v+1); S.set(value,true); return S;
 }
 
